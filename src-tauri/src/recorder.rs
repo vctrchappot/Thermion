@@ -121,6 +121,11 @@ fn create(dir: &Path, stem: &str, format: Format) -> io::Result<(PathBuf, File)>
     ))
 }
 
+/// Three decimals: more than any sensor resolves, without float noise.
+fn rounded(value: f32) -> f64 {
+    (f64::from(value) * 1000.0).round() / 1000.0
+}
+
 /// Quotes a CSV field when it needs it.
 fn csv_field(text: &str) -> String {
     if text.contains([',', '"', '\n', '\r']) {
@@ -170,7 +175,7 @@ impl Writer {
             Format::Csv => {
                 let cells: Vec<String> = values
                     .iter()
-                    .map(|v| v.map(|v| v.to_string()).unwrap_or_default())
+                    .map(|v| v.map(|v| rounded(v).to_string()).unwrap_or_default())
                     .collect();
                 format!("{},{}\n", iso8601(t_ms), cells.join(","))
             }
@@ -178,7 +183,7 @@ impl Writer {
                 let mut object = serde_json::Map::new();
                 object.insert("time".into(), iso8601(t_ms).into());
                 for (column, value) in self.columns.iter().zip(values) {
-                    object.insert(column.clone(), serde_json::json!(value));
+                    object.insert(column.clone(), serde_json::json!(value.map(rounded)));
                 }
                 let separator = if self.rows == 0 { "" } else { ",\n" };
                 format!("{separator}{}", serde_json::Value::Object(object))
@@ -293,7 +298,7 @@ mod tests {
     #[test]
     fn csv_keeps_gaps_empty() {
         let dir = scratch("csv");
-        let metrics = vec![("cpu.loadPct".to_string(), 12.5)];
+        let metrics = vec![("cpu.loadPct".to_string(), 12.340_36)];
         let mut recorder = Recorder::start(&dir, Format::Csv, &metrics).unwrap();
         assert!(recorder.record(0, &metrics).unwrap());
         let path = recorder.path.clone();
@@ -305,7 +310,7 @@ mod tests {
         let row: Vec<&str> = lines.next().unwrap().split(',').collect();
         assert_eq!(header.len(), row.len());
         let load = header.iter().position(|c| *c == "cpu.loadPct").unwrap();
-        assert_eq!(row[load], "12.5");
+        assert_eq!(row[load], "12.34");
         let temp = header.iter().position(|c| *c == "cpu.tempC").unwrap();
         assert_eq!(row[temp], "");
         fs::remove_dir_all(dir).unwrap();

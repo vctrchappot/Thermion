@@ -93,8 +93,6 @@ pub fn clear_stats(app: &AppHandle) {
 #[tauri::command]
 pub fn get_state(app: AppHandle) -> AppView {
     let state = app.state::<AppState>();
-    // A freshly loaded page watches nothing until its views say otherwise.
-    state.set_watch(false, false);
     let settings = state.settings();
     let recording = state.recording();
     let telemetry = state.telemetry();

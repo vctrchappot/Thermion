@@ -41,7 +41,12 @@ fn reveal(window: &WebviewWindow) -> tauri::Result<()> {
 
 /// Opens the dashboard or the glance bar, whichever mode is active.
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
-    if app.state::<AppState>().settings().glance_mode {
+    let state = app.state::<AppState>();
+    // A freshly loaded page watches nothing until its views say otherwise.
+    if app.webview_windows().is_empty() {
+        state.set_watch(false, false);
+    }
+    if state.settings().glance_mode {
         show_glance(app)
     } else {
         show_main(app)
@@ -162,9 +167,12 @@ fn position(window: &WebviewWindow, dock: Dock, size: PhysicalSize<u32>) -> taur
         Dock::Left => (margin, free_y / 2),
         Dock::Right => (free_x - margin, free_y / 2),
     };
+    // Positions are set on the outer frame, which on Windows extends invisibly
+    // beyond what is drawn; dock the visible content instead.
+    let (inner, outer) = (window.inner_position()?, window.outer_position()?);
     window.set_position(PhysicalPosition::new(
-        area.position.x + x,
-        area.position.y + y,
+        area.position.x + x - (inner.x - outer.x),
+        area.position.y + y - (inner.y - outer.y),
     ))
 }
 
