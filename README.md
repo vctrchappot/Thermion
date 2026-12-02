@@ -21,6 +21,27 @@ TypeScript and Tailwind CSS.
 
 The visual language is documented in [docs/design-system.md](docs/design-system.md).
 
+## Download for Windows
+
+**[⬇ Download Thermion (installer)](https://github.com/vctrchappot/thermion/releases/latest/download/Thermion-Setup.exe)**
+
+1. Open the downloaded `Thermion-Setup.exe`.
+2. Windows will probably say **"Windows protected your PC"**, because the app is
+   not code-signed. Click **More info**, then **Run anyway**.
+3. Follow the installer. No administrator rights are needed.
+
+Prefer not to install? Get the
+[portable version](https://github.com/vctrchappot/thermion/releases/latest/download/Thermion-Portable.exe)
+and just run it. Older versions and checksums are on the
+[releases page](https://github.com/vctrchappot/thermion/releases).
+
+Needs 64-bit Windows 11 or 10 (tested on 11 only). The installer adds Microsoft's
+WebView2 runtime if it is missing; the portable version needs it already present,
+as it is on Windows 11.
+
+Closing the window keeps Thermion running in the tray. Right-click the tray icon
+and choose **Quit** to stop it.
+
 ## Requirements
 
 - [Node.js](https://nodejs.org) 22 or newer
@@ -57,6 +78,9 @@ Installers are written to `src-tauri/target/release/bundle/` (`nsis/` and `msi/`
 on Windows, `dmg/` on macOS, `deb/`, `rpm/` and `appimage/` on Linux). Build on
 the OS you are targeting. The installers are not code-signed, so Windows
 SmartScreen and macOS Gatekeeper will warn on first run.
+
+To produce the Windows downloads, use `npm run dist:windows` instead: it strips
+your user folder path from the binary and collects the files in `release/`.
 
 ## Sensor support
 
