@@ -13,12 +13,18 @@ const MAX_PATH: usize = 256;
 const MAX_SENSORS: usize = 256;
 
 // ADL_PMLOG_SENSORS
+const CLK_GFXCLK: usize = 1;
+const CLK_MEMCLK: usize = 2;
 const TEMPERATURE_EDGE: usize = 8;
+const TEMPERATURE_MEM: usize = 9;
 const FAN_RPM: usize = 14;
+const FAN_PERCENTAGE: usize = 15;
 const INFO_ACTIVITY_GFX: usize = 19;
 const ASIC_POWER: usize = 23;
 const TEMPERATURE_HOTSPOT: usize = 27;
 const TEMPERATURE_GFX: usize = 28;
+/// Share of time throttled by GPU, memory and regulator temperature.
+const THERMAL_THROTTLE: [usize; 3] = [52, 53, 54];
 const BOARD_POWER: usize = 73;
 
 type Context = *mut c_void;
@@ -210,6 +216,18 @@ impl AdlSource {
         fill(&mut gpu.load_pct, read(INFO_ACTIVITY_GFX));
         // 0 RPM is a valid reading: the card stops its fans when idle.
         fill(&mut gpu.fan_rpm, read(FAN_RPM));
+        fill(&mut gpu.fan_pct, read(FAN_PERCENTAGE));
+        fill(
+            &mut gpu.mem_temp_c,
+            read(TEMPERATURE_MEM).and_then(plausible_temp),
+        );
+        fill(&mut gpu.core_clock_mhz, read(CLK_GFXCLK));
+        fill(&mut gpu.mem_clock_mhz, read(CLK_MEMCLK));
+        let throttle: Vec<f32> = THERMAL_THROTTLE.iter().filter_map(|&id| read(id)).collect();
+        if !throttle.is_empty() {
+            gpu.throttle_detection = Some("driver thermal throttle counters");
+            gpu.is_throttling = throttle.iter().any(|&pct| pct > 0.0);
+        }
         fill(
             &mut gpu.power_w,
             read(BOARD_POWER).or_else(|| read(ASIC_POWER)),

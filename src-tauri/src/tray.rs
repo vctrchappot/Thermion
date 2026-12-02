@@ -3,13 +3,14 @@
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItemBuilder, Menu, MenuBuilder, MenuEvent, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Manager, Wry};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::commands;
-use crate::monitor::format_temp;
+use crate::monitor::{format_temp, AppState};
+use crate::recorder::Format;
 use crate::sensors::Snapshot;
-use crate::settings::{Dock, Settings, TraySource, Unit};
+use crate::settings::{Dock, GlanceStyle, Settings, TraySource, Unit};
 use crate::shell;
 
 const TRAY_ID: &str = "thermion";
@@ -123,17 +124,14 @@ fn menu(app: &AppHandle, settings: &Settings) -> tauri::Result<Menu<Wry>> {
     };
     let autostart = app.autolaunch().is_enabled().unwrap_or(false);
 
+    let recording = app.state::<AppState>().recording().active;
+    let at = |dock: Dock| settings.glance_dock == dock;
+
     let dock = SubmenuBuilder::new(app, "Dock glance bar")
-        .item(&check(
-            "dock-top",
-            "Top",
-            settings.glance_dock == Dock::Top,
-        )?)
-        .item(&check(
-            "dock-bottom",
-            "Bottom",
-            settings.glance_dock == Dock::Bottom,
-        )?)
+        .item(&check("dock-top", "Top", at(Dock::Top))?)
+        .item(&check("dock-bottom", "Bottom", at(Dock::Bottom))?)
+        .item(&check("dock-left", "Left (vertical)", at(Dock::Left))?)
+        .item(&check("dock-right", "Right (vertical)", at(Dock::Right))?)
         .build()?;
     let source = SubmenuBuilder::new(app, "Tray temperature")
         .item(&check(
@@ -157,6 +155,11 @@ fn menu(app: &AppHandle, settings: &Settings) -> tauri::Result<Menu<Wry>> {
         .text("open", "Open Thermion")
         .separator()
         .item(&check("glance", "Glance bar", settings.glance_mode)?)
+        .item(&check(
+            "glance-lock",
+            "Lock glance bar (click-through)",
+            settings.glance_locked,
+        )?)
         .item(&dock)
         .item(&source)
         .item(&check(
@@ -164,6 +167,9 @@ fn menu(app: &AppHandle, settings: &Settings) -> tauri::Result<Menu<Wry>> {
             "Fahrenheit",
             settings.unit == Unit::F,
         )?)
+        .separator()
+        .item(&check("record", "Record session", recording)?)
+        .text("reset-stats", "Reset min / max")
         .separator()
         .item(&check("autostart", "Launch at startup", autostart)?)
         .item(&check(
@@ -195,6 +201,15 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
             let enabled = !commands::current_settings(app).glance_mode;
             shell::set_glance(app, enabled)
         }),
+        "record" => {
+            let recording = app.state::<AppState>().recording().active;
+            let start = (!recording).then_some(Format::Csv);
+            if let Err(error) = commands::apply_recording(app, start) {
+                eprintln!("thermion: {error}");
+                commands::apply_recording(app, None).ok();
+            }
+        }
+        "reset-stats" => commands::clear_stats(app),
         "autostart" => {
             let enabled = !app.autolaunch().is_enabled().unwrap_or(false);
             if let Err(error) = commands::apply_autostart(app, enabled) {
@@ -204,8 +219,26 @@ fn on_menu(app: &AppHandle, event: MenuEvent) {
         _ => {
             let mut next = commands::current_settings(app);
             match id {
-                "dock-top" => next.glance_dock = Dock::Top,
-                "dock-bottom" => next.glance_dock = Dock::Bottom,
+                // Choosing an edge also picks a bar shape that fits it.
+                "dock-top" | "dock-bottom" => {
+                    next.glance_dock = if id == "dock-top" {
+                        Dock::Top
+                    } else {
+                        Dock::Bottom
+                    };
+                    if next.glance_style == GlanceStyle::Vertical {
+                        next.glance_style = GlanceStyle::Pill;
+                    }
+                }
+                "dock-left" | "dock-right" => {
+                    next.glance_dock = if id == "dock-left" {
+                        Dock::Left
+                    } else {
+                        Dock::Right
+                    };
+                    next.glance_style = GlanceStyle::Vertical;
+                }
+                "glance-lock" => next.glance_locked = !next.glance_locked,
                 "tray-auto" => next.tray_source = TraySource::Auto,
                 "tray-cpu" => next.tray_source = TraySource::Cpu,
                 "tray-gpu" => next.tray_source = TraySource::Gpu,

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::{fill, plausible_temp, Snapshot};
+use super::{fill, plausible_temp, Fan, Snapshot};
 
 const RETRY_AFTER: Duration = Duration::from_secs(15);
 const MAX_BODY: u64 = 4 * 1024 * 1024;
@@ -199,6 +199,28 @@ fn apply(root: &Value, snap: &mut Snapshot) {
         &mut snap.gpu.fan_rpm,
         find("gpu", "Fan", &["GPU Fan", "GPU"]),
     );
+    let temp = find("gpu", "Temperature", &["GPU Memory"]);
+    fill(&mut snap.gpu.mem_temp_c, temp.and_then(plausible_temp));
+    fill(
+        &mut snap.gpu.core_clock_mhz,
+        find("gpu", "Clock", &["GPU Core"]),
+    );
+    fill(
+        &mut snap.gpu.mem_clock_mhz,
+        find("gpu", "Clock", &["GPU Memory"]),
+    );
+
+    // Motherboard and cooler headers. GPU fans come from the vendor API.
+    for sensor in &sensors {
+        if sensor.kind == "Fan" && !sensor.hardware.contains("gpu") {
+            snap.fans.push(Fan {
+                id: format!("{}/{}", sensor.hardware, sensor.name),
+                label: sensor.name.to_string(),
+                rpm: Some(sensor.value),
+                pct: None,
+            });
+        }
+    }
 }
 
 #[cfg(test)]

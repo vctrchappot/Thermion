@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use super::{fill, plausible_temp, Drive, Snapshot};
+use super::{fill, plausible_temp, Drive, Fan, Snapshot};
 
 pub struct LinuxSource {
     root: PathBuf,
@@ -16,6 +16,7 @@ pub struct LinuxSource {
     /// device -> (sectors read, sectors written, ms doing I/O)
     previous_disks: HashMap<String, (u64, u64, u64)>,
     previous_at: Option<Instant>,
+    previous_throttles: Option<u64>,
 }
 
 fn text(path: &Path) -> Option<String> {
@@ -46,6 +47,7 @@ impl LinuxSource {
             previous_energy: None,
             previous_disks: HashMap::new(),
             previous_at: None,
+            previous_throttles: None,
         }
     }
 
@@ -54,6 +56,76 @@ impl LinuxSource {
         self.cpu_power(snap);
         self.amd_gpu(snap);
         self.disks(snap);
+        self.clocks(snap);
+        self.throttling(snap);
+        self.fans(snap);
+        self.cached_memory(snap);
+    }
+
+    fn clocks(&self, snap: &mut Snapshot) {
+        if !snap.cpu.core_clocks_mhz.is_empty() {
+            return;
+        }
+        for index in 0..1024 {
+            let path = self.root.join(format!(
+                "sys/devices/system/cpu/cpu{index}/cpufreq/scaling_cur_freq"
+            ));
+            let Some(khz) = int(&path) else { break };
+            snap.cpu.core_clocks_mhz.push(khz as f32 / 1000.0);
+        }
+    }
+
+    /// Intel publishes a counter that increments on every thermal throttle.
+    fn throttling(&mut self, snap: &mut Snapshot) {
+        let path = self
+            .root
+            .join("sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count");
+        let Some(count) = int(&path) else { return };
+        snap.cpu.throttle_detection = Some("kernel thermal throttle counter");
+        if let Some(previous) = self.previous_throttles.replace(count) {
+            snap.cpu.is_throttling = count > previous;
+        }
+    }
+
+    fn fans(&self, snap: &mut Snapshot) {
+        for hwmon in entries(&self.root.join("sys/class/hwmon")) {
+            let chip = text(&hwmon.join("name")).unwrap_or_default();
+            // The GPU fan is reported with the GPU.
+            if chip == "amdgpu" {
+                continue;
+            }
+            for index in 1..=16 {
+                let Some(rpm) = int(&hwmon.join(format!("fan{index}_input"))) else {
+                    continue;
+                };
+                snap.fans.push(Fan {
+                    id: format!("{chip}/fan{index}"),
+                    label: text(&hwmon.join(format!("fan{index}_label")))
+                        .unwrap_or_else(|| format!("{chip} fan {index}")),
+                    rpm: Some(rpm as f32),
+                    pct: int(&hwmon.join(format!("pwm{index}"))).map(|v| v as f32 / 2.55),
+                });
+            }
+        }
+    }
+
+    fn cached_memory(&self, snap: &mut Snapshot) {
+        let Some(meminfo) = text(&self.root.join("proc/meminfo")) else {
+            return;
+        };
+        let kib = |key: &str| {
+            meminfo.lines().find_map(|line| {
+                line.strip_prefix(key)?
+                    .split_whitespace()
+                    .next()?
+                    .parse::<u64>()
+                    .ok()
+            })
+        };
+        if let Some(cached) = kib("Cached:") {
+            let total = cached + kib("Buffers:").unwrap_or(0);
+            snap.memory.cached_gb = Some((total as f64 * 1024.0 / super::GIB) as f32);
+        }
     }
 
     fn cpu_temps(&self, snap: &mut Snapshot) {
@@ -125,6 +197,14 @@ impl LinuxSource {
         for hwmon in entries(&device.join("hwmon")) {
             fill(&mut gpu.temp_c, millis(&hwmon.join("temp1_input")));
             fill(&mut gpu.hotspot_c, millis(&hwmon.join("temp2_input")));
+            fill(&mut gpu.mem_temp_c, millis(&hwmon.join("temp3_input")));
+            let mhz = |file: &str| int(&hwmon.join(file)).map(|hz| (hz / 1_000_000) as f32);
+            fill(&mut gpu.core_clock_mhz, mhz("freq1_input"));
+            fill(&mut gpu.mem_clock_mhz, mhz("freq2_input"));
+            fill(
+                &mut gpu.fan_pct,
+                int(&hwmon.join("pwm1")).map(|v| v as f32 / 2.55),
+            );
             fill(
                 &mut gpu.fan_rpm,
                 int(&hwmon.join("fan1_input")).map(|v| v as f32),
@@ -161,12 +241,16 @@ impl LinuxSource {
                 continue;
             }
             let current = (stats[2], stats[6], stats[9]);
-            let mut active = None;
+            let (mut active, mut read_bps, mut write_bps) = (None, None, None);
             if let (Some(previous), Some(seconds)) =
                 (self.previous_disks.insert(name.clone(), current), seconds)
             {
-                read += current.0.saturating_sub(previous.0) * 512;
-                write += current.1.saturating_sub(previous.1) * 512;
+                let bytes_read = current.0.saturating_sub(previous.0) * 512;
+                let bytes_written = current.1.saturating_sub(previous.1) * 512;
+                read += bytes_read;
+                write += bytes_written;
+                read_bps = Some(bytes_read as f64 / seconds);
+                write_bps = Some(bytes_written as f64 / seconds);
                 let busy = current.2.saturating_sub(previous.2) as f64 / (seconds * 10.0);
                 active = Some(busy.min(100.0) as f32);
             }
@@ -186,6 +270,9 @@ impl LinuxSource {
                 total_gb: size,
                 used_gb: None,
                 active_pct: active,
+                read_bps,
+                write_bps,
+                ..Default::default()
             });
         }
 

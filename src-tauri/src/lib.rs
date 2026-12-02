@@ -1,6 +1,8 @@
 mod alerts;
 mod commands;
+mod history;
 mod monitor;
+mod recorder;
 mod sensors;
 mod settings;
 mod shell;
@@ -18,7 +20,10 @@ pub fn run() {
     let app = tauri::Builder::default()
         // Must be registered first.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            shell::spawn(app, shell::open);
+            shell::spawn(app, |app| {
+                commands::unlock_glance(app);
+                shell::open(app)
+            });
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -30,6 +35,15 @@ pub fn run() {
             commands::update_settings,
             commands::set_autostart,
             commands::set_glance,
+            commands::resize_glance,
+            commands::get_stats,
+            commands::reset_stats,
+            commands::get_series,
+            commands::set_watch,
+            commands::start_recording,
+            commands::stop_recording,
+            commands::export_history,
+            commands::open_export_dir,
             commands::close_window,
             commands::test_notification,
         ])
@@ -37,7 +51,12 @@ pub fn run() {
             let handle = app.handle().clone();
             let (wake_tx, wake_rx) = mpsc::channel();
             let settings_path = app.path().app_config_dir()?.join("settings.json");
-            app.manage(monitor::AppState::new(settings_path, wake_tx));
+            let export_dir = app
+                .path()
+                .document_dir()
+                .or_else(|_| app.path().app_data_dir())?
+                .join("Thermion");
+            app.manage(monitor::AppState::new(settings_path, export_dir, wake_tx));
 
             tray::create(&handle, &commands::current_settings(&handle))?;
             monitor::spawn(handle.clone(), wake_rx)?;
@@ -58,13 +77,17 @@ pub fn run() {
         .build(tauri::generate_context!());
 
     match app {
-        Ok(app) => app.run(|_app, event| match event {
+        Ok(app) => app.run(|app, event| match event {
             // `code` is None when the last window closed: stay in the tray.
             RunEvent::ExitRequested {
                 code: None, api, ..
             } => api.prevent_exit(),
+            // Complete a running recording so its file stays readable.
+            RunEvent::Exit => {
+                app.state::<monitor::AppState>().stop_recording();
+            }
             #[cfg(target_os = "macos")]
-            RunEvent::Reopen { .. } => shell::spawn(_app, shell::open),
+            RunEvent::Reopen { .. } => shell::spawn(app, shell::open),
             _ => {}
         }),
         Err(error) => {

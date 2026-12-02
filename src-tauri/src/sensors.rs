@@ -8,12 +8,20 @@
 //! 3. OS facilities (PDH counters, storage IOCTLs, Linux sysfs)
 //! 4. `sysinfo`
 //!
-//! Optionally, empty fields are then filled with simulated values. Those are always
-//! listed in `Snapshot::simulated` so the UI can label them and so that alerts and
-//! the tray never act on invented numbers.
+//! Optionally, empty headline fields are then filled with simulated values. Those
+//! are always listed in `Snapshot::simulated` so the UI can label them and so
+//! that alerts, history, exports and the tray never act on invented numbers.
 
 pub mod lhm;
 pub mod mock;
+mod types;
+
+mod battery;
+mod network;
+mod processes;
+mod smbios;
+mod topology;
+
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 mod nvml;
 
@@ -27,107 +35,15 @@ mod nvme;
 #[cfg(target_os = "windows")]
 mod pdh;
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
 use sysinfo::{Components, CpuRefreshKind, Disks, MemoryRefreshKind, RefreshKind, System};
 
+pub use types::*;
+
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
-
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Cpu {
-    pub name: String,
-    pub temp_c: Option<f32>,
-    pub core_temps_c: Vec<f32>,
-    pub load_pct: Option<f32>,
-    /// Load per logical processor.
-    pub core_loads_pct: Vec<f32>,
-    pub clock_ghz: Option<f32>,
-    pub power_w: Option<f32>,
-}
-
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Gpu {
-    pub name: String,
-    pub temp_c: Option<f32>,
-    pub hotspot_c: Option<f32>,
-    pub load_pct: Option<f32>,
-    pub vram_used_gb: Option<f32>,
-    pub vram_total_gb: Option<f32>,
-    pub fan_rpm: Option<f32>,
-    pub power_w: Option<f32>,
-}
-
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Memory {
-    pub used_gb: Option<f32>,
-    pub total_gb: Option<f32>,
-    pub swap_used_gb: Option<f32>,
-    pub swap_total_gb: Option<f32>,
-}
-
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Drive {
-    /// Stable key for the UI.
-    pub id: String,
-    pub name: String,
-    pub temp_c: Option<f32>,
-    pub used_gb: Option<f32>,
-    pub total_gb: Option<f32>,
-    pub active_pct: Option<f32>,
-}
-
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Storage {
-    pub drives: Vec<Drive>,
-    pub read_bps: Option<f64>,
-    pub write_bps: Option<f64>,
-}
-
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Snapshot {
-    pub timestamp_ms: u64,
-    pub cpu: Cpu,
-    pub gpu: Gpu,
-    pub memory: Memory,
-    pub storage: Storage,
-    /// Paths of fields holding simulated values, e.g. `cpu.tempC`.
-    pub simulated: Vec<String>,
-    /// Names of the data sources that answered.
-    pub sources: Vec<String>,
-}
-
-impl Snapshot {
-    pub fn is_simulated(&self, path: &str) -> bool {
-        self.simulated.iter().any(|p| p == path)
-    }
-
-    /// CPU temperature only if it was actually measured.
-    pub fn real_cpu_temp(&self) -> Option<f32> {
-        self.cpu.temp_c.filter(|_| !self.is_simulated("cpu.tempC"))
-    }
-
-    /// GPU temperature only if it was actually measured.
-    pub fn real_gpu_temp(&self) -> Option<f32> {
-        self.gpu.temp_c.filter(|_| !self.is_simulated("gpu.tempC"))
-    }
-
-    /// Hottest measured drive.
-    pub fn real_storage_temp(&self) -> Option<f32> {
-        self.storage
-            .drives
-            .iter()
-            .filter(|d| !self.is_simulated(&format!("storage.{}.tempC", d.id)))
-            .filter_map(|d| d.temp_c)
-            .fold(None, |max, t| Some(max.map_or(t, |m: f32| m.max(t))))
-    }
-}
+const BATTERY_INTERVAL: Duration = Duration::from_secs(5);
+const DISK_INTERVAL: Duration = Duration::from_secs(15);
 
 /// Sets `slot` only when it is still empty.
 pub(crate) fn fill<T>(slot: &mut Option<T>, value: Option<T>) {
@@ -142,13 +58,30 @@ pub(crate) fn plausible_temp(t: f32) -> Option<f32> {
     (t.is_finite() && t > 1.0 && t < 150.0).then_some(t)
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PollOptions {
+    /// LibreHardwareMonitor web server port; 0 disables it.
+    pub lhm_port: u16,
+    pub simulate_missing: bool,
+    /// Collect the top processes (expensive).
+    pub processes: bool,
+    /// Collect video encode/decode load (expensive on Windows).
+    pub video: bool,
+}
+
 pub struct Collector {
     // `None` when the OS refuses to initialise that part of `sysinfo`.
     system: Option<System>,
     components: Option<Components>,
     disks: Option<Disks>,
     ticks: u64,
-    last_disk_refresh: std::time::Instant,
+    last_disk_refresh: Instant,
+    battery: Option<Battery>,
+    battery_read_at: Option<Instant>,
+    memory_modules: smbios::MemoryInfo,
+    core_kinds: Vec<&'static str>,
+    network: network::NetworkSource,
+    processes: processes::ProcessSource,
     lhm: lhm::Client,
     mock: mock::Mock,
     #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -180,7 +113,8 @@ impl Collector {
         let nvml = nvml::NvmlSource::new();
         #[cfg(target_os = "windows")]
         let adl = adl::AdlSource::new();
-        // The generic GPU counters are expensive, so only open them without a vendor API.
+        // The generic GPU counters are expensive, so only keep them open without
+        // a vendor API.
         #[cfg(target_os = "windows")]
         let pdh = pdh::PdhSource::new(nvml.is_none() && adl.is_none());
 
@@ -189,7 +123,13 @@ impl Collector {
             components: Components::new_with_refreshed_list().ok(),
             disks: Disks::new_with_refreshed_list().ok(),
             ticks: 0,
-            last_disk_refresh: std::time::Instant::now(),
+            last_disk_refresh: Instant::now(),
+            battery: None,
+            battery_read_at: None,
+            memory_modules: smbios::read(),
+            core_kinds: topology::core_kinds(),
+            network: network::NetworkSource::new(),
+            processes: processes::ProcessSource::default(),
             lhm: lhm::Client::new(),
             mock: mock::Mock::new(),
             #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -205,7 +145,7 @@ impl Collector {
         }
     }
 
-    pub fn poll(&mut self, lhm_port: u16, simulate_missing: bool) -> Snapshot {
+    pub fn poll(&mut self, options: PollOptions) -> Snapshot {
         let mut snap = Snapshot {
             timestamp_ms: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -220,13 +160,29 @@ impl Collector {
         }
 
         self.poll_vendor_gpu(&mut snap);
-        if self.lhm.poll(lhm_port, &mut snap) {
+        if self.lhm.poll(options.lhm_port, &mut snap) {
             snap.sources.push("LibreHardwareMonitor".into());
         }
-        self.poll_os(&mut snap);
+        self.poll_os(options, &mut snap);
         self.poll_sysinfo(&mut snap);
+        self.poll_host(&mut snap);
+        snap.network = self.network.poll();
+        snap.processes = self.processes.poll(options.processes);
 
-        if simulate_missing {
+        // The GPU fan joins the motherboard fans in one list.
+        if snap.gpu.fan_rpm.is_some() || snap.gpu.fan_pct.is_some() {
+            snap.fans.insert(
+                0,
+                Fan {
+                    id: "gpu".into(),
+                    label: "GPU fan".into(),
+                    rpm: snap.gpu.fan_rpm,
+                    pct: snap.gpu.fan_pct,
+                },
+            );
+        }
+
+        if options.simulate_missing {
             self.mock.fill(&mut snap);
         }
 
@@ -252,7 +208,7 @@ impl Collector {
     }
 
     #[allow(unused_variables)]
-    fn poll_os(&mut self, snap: &mut Snapshot) {
+    fn poll_os(&mut self, options: PollOptions, snap: &mut Snapshot) {
         #[cfg(target_os = "windows")]
         {
             let base_mhz = self
@@ -261,7 +217,7 @@ impl Collector {
                 .and_then(|s| s.cpus().first())
                 .map(|c| c.frequency());
             if let Some(pdh) = &mut self.pdh {
-                pdh.poll(base_mhz, snap);
+                pdh.poll(base_mhz, options.video, snap);
                 snap.sources.push("Performance counters".into());
             }
             self.nvme
@@ -285,25 +241,38 @@ impl Collector {
             }
         }
         snap.cpu.core_loads_pct = cpus.iter().map(|c| c.usage()).collect();
+        snap.cpu.core_kinds = self.core_kinds.clone();
         // The very first sample has no previous reference point.
         if self.ticks > 0 {
             fill(&mut snap.cpu.load_pct, Some(system.global_cpu_usage()));
         }
 
         // Windows reports the nominal clock here, so PDH takes precedence there.
-        if snap.cpu.clock_ghz.is_none() && !cfg!(target_os = "windows") {
+        if !cfg!(target_os = "windows") {
             system.refresh_cpu_frequency();
-            let max = system.cpus().iter().map(|c| c.frequency()).max();
-            snap.cpu.clock_ghz = max.filter(|&mhz| mhz > 0).map(|mhz| mhz as f32 / 1000.0);
+            let mhz: Vec<f32> = system.cpus().iter().map(|c| c.frequency() as f32).collect();
+            let max = mhz.iter().copied().reduce(f32::max);
+            fill(
+                &mut snap.cpu.clock_ghz,
+                max.filter(|&m| m > 0.0).map(|m| m / 1000.0),
+            );
+            if snap.cpu.core_clocks_mhz.is_empty() && max.is_some_and(|m| m > 0.0) {
+                snap.cpu.core_clocks_mhz = mhz;
+            }
         }
 
+        let gib = |bytes: u64| (bytes as f64 / GIB) as f32;
         let total = system.total_memory();
         if total > 0 {
-            snap.memory.total_gb = Some((total as f64 / GIB) as f32);
-            snap.memory.used_gb = Some((system.used_memory() as f64 / GIB) as f32);
-            snap.memory.swap_total_gb = Some((system.total_swap() as f64 / GIB) as f32);
-            snap.memory.swap_used_gb = Some((system.used_swap() as f64 / GIB) as f32);
+            snap.memory.total_gb = Some(gib(total));
+            snap.memory.used_gb = Some(gib(system.used_memory()));
+            snap.memory.available_gb = Some(gib(system.available_memory()));
+            snap.memory.swap_total_gb = Some(gib(system.total_swap()));
+            snap.memory.swap_used_gb = Some(gib(system.used_swap()));
         }
+        snap.memory.speed_mts = self.memory_modules.speed_mts;
+        snap.memory.kind = self.memory_modules.kind;
+        snap.memory.modules = self.memory_modules.modules;
     }
 
     fn poll_sysinfo(&mut self, snap: &mut Snapshot) {
@@ -313,9 +282,9 @@ impl Collector {
         let Some(disks) = &mut self.disks else {
             return;
         };
-        if self.last_disk_refresh.elapsed().as_secs() >= 15 {
+        if self.last_disk_refresh.elapsed() >= DISK_INTERVAL {
             disks.refresh(true);
-            self.last_disk_refresh = std::time::Instant::now();
+            self.last_disk_refresh = Instant::now();
         }
         // Platforms without a per-device source list mounted volumes instead.
         if snap.storage.drives.is_empty() {
@@ -336,6 +305,18 @@ impl Collector {
                 });
             }
         }
+    }
+
+    fn poll_host(&mut self, snap: &mut Snapshot) {
+        snap.host.uptime_s = System::uptime().ok();
+        if self
+            .battery_read_at
+            .is_none_or(|at| at.elapsed() >= BATTERY_INTERVAL)
+        {
+            self.battery = battery::read();
+            self.battery_read_at = Some(Instant::now());
+        }
+        snap.host.battery = self.battery.clone();
     }
 
     /// `sysinfo` temperature components: SMC on macOS, hwmon on Linux.
@@ -368,13 +349,8 @@ impl Collector {
                 cpu.push(temp);
             }
         }
-        let max = |v: &[f32]| v.iter().copied().reduce(f32::max);
-        if !cpu.is_empty() {
-            fill(&mut snap.cpu.temp_c, max(&cpu));
-        }
-        if !gpu.is_empty() {
-            fill(&mut snap.gpu.temp_c, max(&gpu));
-        }
+        fill(&mut snap.cpu.temp_c, cpu.into_iter().reduce(f32::max));
+        fill(&mut snap.gpu.temp_c, gpu.into_iter().reduce(f32::max));
     }
 }
 
@@ -390,6 +366,8 @@ mod tests {
         assert!(snap.real_cpu_temp().is_none());
         assert!(snap.real_gpu_temp().is_none());
         assert!(snap.real_storage_temp().is_none());
+        // History, statistics, rules and exports are fed from `metrics`.
+        assert_eq!(snap.metrics(), Vec::new());
     }
 
     #[test]
@@ -404,12 +382,31 @@ mod tests {
     #[test]
     #[ignore]
     fn live_snapshot() {
+        let options = PollOptions {
+            lhm_port: 8085,
+            processes: true,
+            video: true,
+            ..Default::default()
+        };
         let mut collector = Collector::new();
-        collector.poll(8085, false);
-        std::thread::sleep(std::time::Duration::from_millis(1000));
-        let started = std::time::Instant::now();
-        let snap = collector.poll(8085, false);
+        collector.poll(options);
+        std::thread::sleep(Duration::from_millis(2100));
+        collector.poll(options);
+        std::thread::sleep(Duration::from_millis(1000));
+        let started = Instant::now();
+        let snap = collector.poll(options);
         println!("poll took {:?}", started.elapsed());
         println!("{}", serde_json::to_string_pretty(&snap).unwrap());
+
+        let cheap = PollOptions {
+            processes: false,
+            video: false,
+            ..options
+        };
+        collector.poll(cheap);
+        std::thread::sleep(Duration::from_millis(500));
+        let started = Instant::now();
+        collector.poll(cheap);
+        println!("poll without watched extras took {:?}", started.elapsed());
     }
 }

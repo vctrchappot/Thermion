@@ -20,6 +20,8 @@ const MAX_DRIVES: u32 = 16;
 /// Temperatures change slowly and querying them touches the drive.
 const TEMP_INTERVAL: Duration = Duration::from_secs(5);
 const RESCAN_INTERVAL: Duration = Duration::from_secs(60);
+/// Endurance moves over weeks.
+const WEAR_INTERVAL: Duration = Duration::from_secs(60);
 
 pub fn drive_id(number: u32) -> String {
     format!("disk{number}")
@@ -30,6 +32,7 @@ struct Device {
     number: u32,
     model: String,
     temp_c: Option<f32>,
+    wear_pct: Option<f32>,
 }
 
 impl Drop for Device {
@@ -43,6 +46,7 @@ pub struct NvmeSource {
     devices: Vec<Device>,
     scanned_at: Option<Instant>,
     read_at: Option<Instant>,
+    wear_at: Option<Instant>,
 }
 
 // Handles are only used from the polling thread.
@@ -140,6 +144,13 @@ fn health_log_temperature(data: &[u8]) -> Option<f32> {
     plausible_temp(f32::from(kelvin) - 273.0)
 }
 
+/// Byte 5 of the log is the percentage of rated endurance used. The temperature
+/// check guards against drives that answer with an empty page.
+fn health_log_wear(data: &[u8]) -> Option<f32> {
+    health_log_temperature(data)?;
+    data.get(48 + 5).map(|&used| f32::from(used))
+}
+
 fn read_temperature(handle: HANDLE) -> Option<f32> {
     query(handle, DEVICE_TEMPERATURE_PROPERTY)
         .and_then(|d| temperature(&d))
@@ -152,6 +163,7 @@ impl NvmeSource {
             devices: Vec::new(),
             scanned_at: None,
             read_at: None,
+            wear_at: None,
         }
     }
 
@@ -167,10 +179,12 @@ impl NvmeSource {
                     number,
                     model,
                     temp_c: None,
+                    wear_pct: None,
                 })
             })
             .collect();
         self.read_at = None;
+        self.wear_at = None;
         self.scanned_at = Some(Instant::now());
     }
 
@@ -186,6 +200,12 @@ impl NvmeSource {
                 device.temp_c = read_temperature(device.handle);
             }
             self.read_at = Some(Instant::now());
+        }
+        if self.wear_at.is_none_or(|t| t.elapsed() >= WEAR_INTERVAL) {
+            for device in &mut self.devices {
+                device.wear_pct = query_health_log(device.handle).and_then(|d| health_log_wear(&d));
+            }
+            self.wear_at = Some(Instant::now());
         }
 
         for device in &self.devices {
@@ -220,6 +240,8 @@ impl NvmeSource {
             }
             drive.name = device.model.clone();
             drive.temp_c = device.temp_c;
+            drive.wear_pct = device.wear_pct;
+            drive.health_pct = device.wear_pct.map(|wear| (100.0 - wear).max(0.0));
         }
         // Drop counter-only entries (e.g. a drive removed since the last rescan).
         snap.storage
@@ -248,7 +270,10 @@ mod tests {
     fn parses_health_log_kelvin() {
         let mut data = vec![0u8; 560];
         data[49..51].copy_from_slice(&314u16.to_le_bytes());
+        data[53] = 7;
         assert_eq!(health_log_temperature(&data), Some(41.0));
+        assert_eq!(health_log_wear(&data), Some(7.0));
+        assert_eq!(health_log_wear(&[0u8; 560]), None);
         assert_eq!(health_log_temperature(&[0u8; 560]), None);
     }
 }
