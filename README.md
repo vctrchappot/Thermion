@@ -5,11 +5,19 @@
 A lightweight, dark desktop hardware monitor built with Tauri 2, Rust, React,
 TypeScript and Tailwind CSS.
 
-- Dashboard for CPU, GPU, memory and storage with 60 seconds of history
-- Always-on-top glance bar, docked to the top or bottom of the screen
+- Dashboard for CPU, GPU, memory, storage and network with 60 seconds of history
+- Click a card for details: session min/average/max, 1m–1h charts, per-thread
+  load and clocks, drive health, top five processes
+- Always-on-top glance bar as a pill, vertical dock or text-only overlay, with
+  your choice of readings, click-through lock and OLED burn-in shift
+- Command palette (`Ctrl+K` / `⌘K`)
+- Alert limits and custom rules with native notifications, including thermal
+  throttling where it can be detected
+- Session recording and last-hour export to CSV or JSON
+- Fan speeds and fan curve preview (read-only, see [Cooling](#cooling))
+- Matte, OLED black, glass and light themes; °C/°F, MB/s or Mbps, 250 ms to 2 s
+  polling
 - Tray icon showing the live temperature, with a quick-toggle menu
-- °C/°F, polling rate, alert limits with native notifications, launch at startup,
-  minimize to tray
 
 The visual language is documented in [docs/design-system.md](docs/design-system.md).
 
@@ -62,10 +70,25 @@ SmartScreen and macOS Gatekeeper will warn on first run.
 | GPU (NVIDIA) | NVML (no hotspot or fan RPM) | NVML | no |
 | GPU (other) | load and VRAM used only | no | partial |
 | Drive temperature | NVMe/storage queries, no admin | hwmon | no |
-| Drive activity | performance counters | `/sys/block` | no |
+| Drive activity and throughput | performance counters | `/sys/block` | no |
+| Drive wear and health (NVMe) | health log, no admin | no | no |
+| Per-thread clocks | performance counters | cpufreq | no |
+| CPU throttling flag | needs CPU temperature | Intel kernel counter | no |
+| GPU clocks, memory temp, fan % | ADL or NVML | amdgpu sysfs | no |
+| GPU encode/decode load | NVML; AMD: combined video engine | no | no |
+| Motherboard fans | LibreHardwareMonitor | hwmon | no |
+| Memory type and speed | firmware tables | no | no |
+| Network throughput, local IP | yes | yes | yes |
+| Battery | charge and wattage | no | no |
 
-Only Windows with an AMD GPU has been run on real hardware. The Linux reader is
-unit-tested against a fake sysfs tree; macOS and the NVIDIA path are untested.
+RAM timings and frame rate (FPS) are not offered: neither can be read without a
+kernel driver or administrator tracing. Whatever a system does not expose shows
+as `–`.
+
+Only a Windows desktop with an AMD CPU and GPU has been run on real hardware.
+Part of the Linux reader is unit-tested against a fake sysfs tree; macOS, the
+NVIDIA path, batteries and the LibreHardwareMonitor bridge against a live server
+are untested.
 
 ### CPU temperature on Windows
 
@@ -78,8 +101,22 @@ the server must not require a password).
 ### Simulated values
 
 Sensors that are unavailable are filled with simulated values, tagged `SIM`.
-They never trigger alerts or appear in the tray. Turn this off in
-**Settings → Sensors** to show blanks instead.
+They never reach alerts, the tray, session statistics, history or exports. Turn
+this off in **Settings → General → Sensors** to show blanks instead.
+
+## Cooling
+
+Thermion **does not write fan speeds**. Writing to fan controllers needs
+board-specific drivers, and a mistake can overheat hardware. The Cooling view
+lists the fans it can read and lets you draw and compare curves; apply the one
+you like in your BIOS or vendor tool.
+
+## Recordings and privacy
+
+Recordings and exports are written to `Documents/Thermion/`. They contain
+timestamps and sensor readings only: no process names, IP addresses or host name.
+A recording stops by itself at 200 MB. Nothing is sent over the network; the only
+connection is to LibreHardwareMonitor on `127.0.0.1`.
 
 ## Footprint
 
@@ -88,12 +125,15 @@ over the app and its WebView2 processes:
 
 | State | Memory | CPU (share of one core) |
 | --- | --- | --- |
-| Dashboard | about 110 MB | 1–3% |
-| Glance bar | about 95 MB | under 1% |
-| Tray only | about 8 MB | about 0% |
+| Dashboard, 1 s polling | 115–130 MB | 1–2% |
+| Dashboard, 250 ms polling | about 135 MB | about 4% |
+| Glance bar | about 100 MB | under 1% |
+| Tray only | about 11 MB | under 0.5% |
 
-Closing to the tray destroys the window rather than hiding it, which releases the
-WebView2 processes.
+Almost all of the memory with a window open is WebView2. Closing to the tray
+destroys the window rather than hiding it, which releases those processes; the
+tray state is the one that stays under 50 MB. History uses fixed-size buffers
+covering one hour, so it is capped rather than growing with uptime.
 
 ## License
 
@@ -105,9 +145,13 @@ Display Library SDK (MIT).
 ```
 src/                  React UI
 src-tauri/src/
-  sensors.rs          collector and telemetry types
-  sensors/            ADL, NVML, PDH, NVMe, Linux sysfs, LibreHardwareMonitor, mock
-  monitor.rs          polling thread, history, alerts
+  sensors.rs          collector
+  sensors/            telemetry types and sources (ADL, NVML, PDH, NVMe, SMBIOS,
+                      Linux sysfs, LibreHardwareMonitor, network, processes, mock)
+  monitor.rs          polling thread, shared state, notifications
+  history.rs          bounded history and session statistics
+  alerts.rs           sustained alert rules
+  recorder.rs         CSV/JSON recording and export
   shell.rs            dashboard and glance windows
   tray.rs             tray icon and menu
   settings.rs         persisted settings
