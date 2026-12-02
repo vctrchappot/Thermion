@@ -1,6 +1,7 @@
-import { Cpu, Gpu, HardDrive, MemoryStick } from "lucide-react";
+import { Cpu, Gpu, HardDrive, MemoryStick, Network } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { capacity, DASH, num, percent, rate, temp, toUnit, unitLabel } from "../lib/format";
+import { axisMetric, minSpan } from "../lib/metrics";
 import { STATUS_COLOR, tempStatus, usageStatus } from "../lib/status";
 import type { HistoryPoint, Settings, Snapshot } from "../lib/types";
 import { Sparkline } from "./Sparkline";
@@ -11,6 +12,7 @@ interface Props {
   snapshot: Snapshot;
   history: HistoryPoint[];
   settings: Settings;
+  onInspect: () => void;
 }
 
 const simulatedIn = (snapshot: Snapshot) => (path: string) => snapshot.simulated.includes(path);
@@ -62,7 +64,13 @@ function Caption({ children, aside }: { children: ReactNode; aside?: ReactNode }
   );
 }
 
-export function CpuCard({ snapshot, history, settings }: Props) {
+/** Throttling outranks the temperature band: it means performance is lost. */
+function HeatChip({ throttling, celsius, limit }: { throttling: boolean; celsius: number | null; limit: number }) {
+  if (throttling) return <Chip status="hot">Throttling</Chip>;
+  return <StatusChip status={tempStatus(celsius, limit)} />;
+}
+
+export function CpuCard({ snapshot, history, settings, onInspect }: Props) {
   const { cpu } = snapshot;
   const sim = simulatedIn(snapshot);
   const status = tempStatus(cpu.tempC, settings.cpuThresholdC);
@@ -71,7 +79,13 @@ export function CpuCard({ snapshot, history, settings }: Props) {
   const showTemps = view === "temp" && coreTemps.length > 0;
 
   return (
-    <Panel icon={Cpu} title="CPU" meta={cpu.name} aside={<StatusChip status={status} />}>
+    <Panel
+      icon={Cpu}
+      title="CPU"
+      meta={cpu.name}
+      onInspect={onInspect}
+      aside={<HeatChip throttling={cpu.isThrottling} celsius={cpu.tempC} limit={settings.cpuThresholdC} />}
+    >
       <div className="flex items-center gap-4">
         <Dial celsius={cpu.tempC} limit={settings.cpuThresholdC} settings={settings} simulated={sim("cpu.tempC")} caption="package" />
         <div className="min-w-0 flex-1">
@@ -132,14 +146,20 @@ export function CpuCard({ snapshot, history, settings }: Props) {
   );
 }
 
-export function GpuCard({ snapshot, history, settings }: Props) {
+export function GpuCard({ snapshot, history, settings, onInspect }: Props) {
   const { gpu } = snapshot;
   const sim = simulatedIn(snapshot);
   const status = tempStatus(gpu.tempC, settings.gpuThresholdC);
   const vram = percent(gpu.vramUsedGb, gpu.vramTotalGb);
 
   return (
-    <Panel icon={Gpu} title="GPU" meta={gpu.name} aside={<StatusChip status={status} />}>
+    <Panel
+      icon={Gpu}
+      title="GPU"
+      meta={gpu.name}
+      onInspect={onInspect}
+      aside={<HeatChip throttling={gpu.isThrottling} celsius={gpu.tempC} limit={settings.gpuThresholdC} />}
+    >
       <div className="flex items-center gap-4">
         <Dial celsius={gpu.tempC} limit={settings.gpuThresholdC} settings={settings} simulated={sim("gpu.tempC")} caption="core" />
         <div className="min-w-0 flex-1">
@@ -175,18 +195,19 @@ export function GpuCard({ snapshot, history, settings }: Props) {
   );
 }
 
-export function MemoryCard({ snapshot, history }: Props) {
+export function MemoryCard({ snapshot, history, onInspect }: Props) {
   const { memory } = snapshot;
   const sim = simulatedIn(snapshot);
   const used = percent(memory.usedGb, memory.totalGb);
   const status = usageStatus(used);
-  const free = memory.usedGb != null && memory.totalGb != null ? memory.totalGb - memory.usedGb : null;
+  const spec = [memory.kind, memory.speedMts && `${memory.speedMts} MT/s`].filter(Boolean).join(" ");
 
   return (
     <Panel
       icon={MemoryStick}
       title="Memory"
-      meta={`${num(memory.totalGb, 1)} GB installed`}
+      meta={`${num(memory.totalGb, 1)} GB${spec ? ` ${spec}` : ""}`}
+      onInspect={onInspect}
       aside={<StatusChip status={status} labels={{ warm: "Busy", hot: "Full" }} />}
     >
       <div className="flex items-baseline gap-2">
@@ -208,7 +229,7 @@ export function MemoryCard({ snapshot, history }: Props) {
         dashed={sim("memory.usedGb")}
       />
       <div>
-        <Readout label="Available" value={num(free, 1)} unit="GB" swatch="var(--color-tick)" />
+        <Readout label="Available" value={num(memory.availableGb, 1)} unit="GB" swatch="var(--color-tick)" />
         {!!memory.swapTotalGb && (
           <Readout label="Swap" value={`${num(memory.swapUsedGb, 1)} / ${num(memory.swapTotalGb, 1)}`} unit="GB" swatch="var(--color-ink-3)" />
         )}
@@ -217,7 +238,7 @@ export function MemoryCard({ snapshot, history }: Props) {
   );
 }
 
-export function StorageCard({ snapshot, history, settings }: Props) {
+export function StorageCard({ snapshot, history, settings, onInspect }: Props) {
   const { storage } = snapshot;
   const sim = simulatedIn(snapshot);
   const temps = storage.drives.flatMap((d) => (d.tempC == null ? [] : [d.tempC]));
@@ -230,6 +251,7 @@ export function StorageCard({ snapshot, history, settings }: Props) {
       icon={HardDrive}
       title="Storage"
       meta={`${count} ${count === 1 ? "drive" : "drives"}`}
+      onInspect={onInspect}
       aside={<StatusChip status={status} />}
     >
       <ul className="flex max-h-[106px] shrink-0 flex-col gap-1.5 overflow-y-auto">
@@ -237,19 +259,19 @@ export function StorageCard({ snapshot, history, settings }: Props) {
           const driveStatus = tempStatus(drive.tempC, settings.storageThresholdC);
           const used = percent(drive.usedGb, drive.totalGb);
           return (
-            <li key={drive.id} className="flex items-center gap-3 rounded-control border border-line bg-shell px-2.5 py-[5px]">
+            <li key={drive.id} className="flex items-center gap-2.5 rounded-control border border-line bg-shell px-2.5 py-[5px]">
               <div className="min-w-0 flex-1">
                 <div className="truncate font-mono text-xs" title={drive.name}>
                   {drive.name}
                 </div>
                 <div className="truncate font-mono text-[10.5px] text-ink-3 tabular-nums">
                   {drive.usedGb != null && drive.totalGb != null
-                    ? `${capacity(drive.usedGb)} / ${capacity(drive.totalGb)}`
+                    ? `${capacity(drive.totalGb - drive.usedGb)} free`
                     : "no mounted volume"}
                   {drive.activePct != null && ` · ${drive.activePct.toFixed(0)}% active`}
                 </div>
               </div>
-              <div className="w-24 shrink-0">
+              <div className="w-16 shrink-0">
                 <TickBar pct={used} label={`${drive.name} capacity used`} />
               </div>
               <Sim show={sim(`storage.${drive.id}.tempC`) || sim("storage.drives")} />
@@ -271,9 +293,42 @@ export function StorageCard({ snapshot, history, settings }: Props) {
         dashed={storage.drives.every((d) => sim(`storage.${d.id}.tempC`))}
       />
       <div className="grid grid-cols-3 gap-3 border-t border-dashed border-line pt-2">
-        <Stat label="Read" value={rate(storage.readBps)} simulated={sim("storage.readBps")} />
-        <Stat label="Write" value={rate(storage.writeBps)} simulated={sim("storage.writeBps")} />
+        <Stat label="Read" value={rate(storage.readBps, settings.rateUnit)} simulated={sim("storage.readBps")} />
+        <Stat label="Write" value={rate(storage.writeBps, settings.rateUnit)} simulated={sim("storage.writeBps")} />
         <Stat label="Hottest" value={hottest == null ? DASH : `${temp(hottest, settings.unit)}${unitLabel(settings.unit)}`} />
+      </div>
+    </Panel>
+  );
+}
+
+export function NetworkCard({ snapshot, history, settings, onInspect }: Props) {
+  const { network } = snapshot;
+  const online = network.interface != null;
+
+  return (
+    <Panel
+      icon={Network}
+      title="Network"
+      meta={network.interface ?? "No active interface"}
+      onInspect={onInspect}
+    >
+      <div className="flex items-baseline gap-2">
+        <span className="truncate font-mono text-[22px] leading-none tracking-tight tabular-nums">
+          {rate(network.downBps, settings.rateUnit)}
+        </span>
+        <span className="text-xs text-ink-3">down</span>
+      </div>
+      <Sparkline
+        className="flex-1"
+        label="Download rate"
+        samples={history.map((p) => ({ t: p.t, v: p.down }))}
+        color="var(--color-ink-2)"
+        format={(v) => axisMetric("net.downBps", v, settings)}
+        minSpan={minSpan("net.downBps")}
+      />
+      <div>
+        <Readout label="Upload" value={rate(network.upBps, settings.rateUnit)} />
+        <Readout label="Local IP" value={online ? (network.localIp ?? DASH) : DASH} />
       </div>
     </Panel>
   );

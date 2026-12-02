@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
 import { api, inTauri } from "../lib/ipc";
 import { percent } from "../lib/format";
-import type { HistoryPoint, Settings, Snapshot } from "../lib/types";
+import type { HistoryPoint, Recording, Settings, Snapshot } from "../lib/types";
 
 export const HISTORY_MS = 60_000;
 
@@ -19,6 +19,8 @@ function toPoint(s: Snapshot): HistoryPoint {
     gpu: s.gpu.tempC,
     ram: percent(s.memory.usedGb, s.memory.totalGb),
     storage: driveTemps.length ? Math.max(...driveTemps) : null,
+    down: s.network.downBps,
+    up: s.network.upBps,
   };
 }
 
@@ -34,6 +36,8 @@ export function useThermion() {
   const [{ snapshot, history }, setTelemetry] = useState<Telemetry>({ snapshot: null, history: [] });
   const [settings, setSettings] = useState<Settings | null>(null);
   const [autostart, setAutostart] = useState(false);
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const [exportDir, setExportDir] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,6 +55,8 @@ export function useThermion() {
           if (disposed) return;
           setSettings(view.settings);
           setAutostart(view.autostart);
+          setRecording(view.recording);
+          setExportDir(view.exportDir);
           setTelemetry({ snapshot: view.snapshot, history: view.history });
         })
         .catch((e) => setError(String(e)));
@@ -61,6 +67,7 @@ export function useThermion() {
       ),
       listen<Settings>("settings", ({ payload }) => setSettings(payload)),
       listen<boolean>("autostart", ({ payload }) => setAutostart(payload)),
+      listen<Recording>("recording", ({ payload }) => setRecording(payload)),
     ];
     Promise.all(subscriptions).then(sync);
     window.addEventListener("focus", sync);
@@ -71,6 +78,12 @@ export function useThermion() {
       subscriptions.forEach((s) => s.then((unlisten) => unlisten()));
     };
   }, []);
+
+  // Themes are a set of token overrides keyed on the root element.
+  const theme = settings?.theme;
+  useEffect(() => {
+    if (theme) document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((current) => {
@@ -85,5 +98,5 @@ export function useThermion() {
     return api.setAutostart(enabled).then(setAutostart);
   }, []);
 
-  return { snapshot, history, settings, autostart, error, update, toggleAutostart };
+  return { snapshot, history, settings, autostart, recording, exportDir, error, update, toggleAutostart };
 }

@@ -1,9 +1,13 @@
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { HISTORY_MS } from "../hooks/useThermion";
+import { duration } from "../lib/format";
 
 export interface Sample {
   t: number;
   v: number | null;
+  /** Extremes behind a downsampled point; drawn as a faint band. */
+  lo?: number;
+  hi?: number;
 }
 
 interface Props {
@@ -17,6 +21,7 @@ interface Props {
   threshold?: number;
   dashed?: boolean;
   className?: string;
+  windowMs?: number;
 }
 
 /** Room on the right for the axis labels. */
@@ -24,7 +29,7 @@ const GUTTER = 34;
 /** A pause longer than this breaks the line instead of bridging it. */
 const GAP_MS = 5_000;
 
-/** Single-series area chart of the last 60 seconds, drawn as plain SVG. */
+/** Single-series area chart over a time window, drawn as plain SVG. */
 export function Sparkline({
   samples,
   color,
@@ -34,6 +39,7 @@ export function Sparkline({
   threshold,
   dashed = false,
   className = "",
+  windowMs = HISTORY_MS,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
@@ -51,15 +57,18 @@ export function Sparkline({
   }, []);
 
   const values = samples.flatMap((s) => (s.v == null ? [] : [s.v]));
-  const low = values.length ? Math.min(...values) : 0;
-  const high = values.length ? Math.max(...values) : minSpan;
+  const low = values.length ? Math.min(...samples.flatMap((s) => (s.v == null ? [] : [s.lo ?? s.v]))) : 0;
+  const high = values.length ? Math.max(...samples.flatMap((s) => (s.v == null ? [] : [s.hi ?? s.v]))) : minSpan;
   const pad = Math.max((minSpan - (high - low)) / 2, (high - low) * 0.12);
-  const min = Math.floor(low - pad);
+  // None of the readings can be negative, so neither can the axis.
+  const min = Math.max(0, Math.floor(low - pad));
   const max = Math.ceil(high + pad);
 
   const now = samples.length ? samples[samples.length - 1].t : 0;
   const plot = Math.max(0, width - GUTTER);
-  const x = (t: number) => plot - ((now - t) / HISTORY_MS) * plot;
+  const x = (t: number) => plot - ((now - t) / windowMs) * plot;
+  const gap = Math.max(GAP_MS, windowMs / 80);
+  const banded = samples.filter((s) => s.v != null && s.lo != null && s.hi != null && s.hi > s.lo);
   const y = (v: number) => 4 + (1 - (v - min) / (max - min || 1)) * (height - 8);
 
   const segments: { x: number; y: number }[][] = [];
@@ -69,7 +78,7 @@ export function Sparkline({
       previous = null;
       continue;
     }
-    if (previous == null || sample.t - previous > GAP_MS) segments.push([]);
+    if (previous == null || sample.t - previous > gap) segments.push([]);
     segments[segments.length - 1].push({ x: x(sample.t), y: y(sample.v) });
     previous = sample.t;
   }
@@ -95,7 +104,7 @@ export function Sparkline({
       role="img"
       aria-label={
         values.length
-          ? `${label}, last 60 seconds: ${format(low)} to ${format(high)}`
+          ? `${label}, last ${duration(windowMs / 1000)}: ${format(low)} to ${format(high)}`
           : `${label}: no data`
       }
     >
@@ -113,6 +122,18 @@ export function Sparkline({
           {threshold != null && threshold > min && threshold < max && (
             <line x1="0" x2={plot} y1={y(threshold)} y2={y(threshold)} stroke="var(--color-ink-3)" strokeDasharray="4 4" />
           )}
+          {banded.map((s) => (
+            <line
+              key={s.t}
+              x1={x(s.t)}
+              x2={x(s.t)}
+              y1={y(s.lo!)}
+              y2={y(s.hi!)}
+              stroke={color}
+              strokeOpacity="0.22"
+              strokeWidth={Math.max(1, plot / 240)}
+            />
+          ))}
           {segments.map((points, i) => {
             const line = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" L");
             const first = points[0].x.toFixed(1);
@@ -148,11 +169,13 @@ export function Sparkline({
       )}
       {hover?.v != null && (
         <div
-          className="pointer-events-none absolute top-0 rounded-control border border-line-strong bg-raised px-2 py-1 font-mono text-[11px] whitespace-nowrap tabular-nums"
+          className="pointer-events-none absolute top-0 rounded-control border border-line-strong bg-sheet px-2 py-1 font-mono text-[11px] whitespace-nowrap tabular-nums"
           style={x(hover.t) > plot / 2 ? { right: width - x(hover.t) + 8 } : { left: x(hover.t) + 8 }}
         >
           {format(hover.v)}
-          <span className="ml-2 text-ink-3">{Math.round((now - hover.t) / 1000)}s ago</span>
+          <span className="ml-2 text-ink-3">
+            {now - hover.t < 60_000 ? `${Math.round((now - hover.t) / 1000)}s` : duration((now - hover.t) / 1000)} ago
+          </span>
         </div>
       )}
     </div>

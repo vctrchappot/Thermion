@@ -7,6 +7,8 @@
   --color-shell: #0f0f11;
   --color-well: #161619;
   --color-raised: #212125;
+  /* Drawers, dialogs and tooltips: always opaque. */
+  --color-sheet: #0f0f11;
 
   /* Hairlines */
   --color-line: #27272a;
@@ -35,6 +37,52 @@
 
 :root {
   color-scheme: dark;
+}
+
+/* Themes only swap tokens. Matte dark is the default above. */
+:root[data-theme="oled"] {
+  --color-canvas: #000000;
+  --color-shell: #000000;
+  --color-well: #0a0a0b;
+  --color-raised: #17171a;
+  --color-sheet: #070708;
+  --color-line: #202023;
+  --color-line-soft: #19191c;
+  --color-line-strong: #36363b;
+  --color-tick: #26262a;
+}
+
+/* The window blurs what is behind it; surfaces let that through. */
+:root[data-theme="glass"] {
+  --color-canvas: rgb(9 9 11 / 0.52);
+  --color-shell: rgb(15 15 17 / 0.5);
+  --color-well: rgb(22 22 25 / 0.55);
+  --color-sheet: rgb(15 15 17 / 0.96);
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-line-soft: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.2);
+  --color-tick: rgb(255 255 255 / 0.13);
+  --color-ink-3: #9a9aa4;
+}
+
+/* Status colours are darker here to stay readable on white. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-canvas: #f4f4f5;
+  --color-shell: #ffffff;
+  --color-well: #f7f7f8;
+  --color-raised: #e9e9ec;
+  --color-sheet: #ffffff;
+  --color-line: #e4e4e7;
+  --color-line-soft: #e8e8eb;
+  --color-line-strong: #c4c4cc;
+  --color-ink: #09090b;
+  --color-ink-2: #52525b;
+  --color-ink-3: #6b6b74;
+  --color-tick: #dcdce1;
+  --color-ok: #047857;
+  --color-warm: #b45309;
+  --color-hot: #e11d48;
 }
 
 body {
@@ -90,6 +138,32 @@ input:focus-visible {
   border-radius: var(--radius-well);
   border: 1px solid var(--color-line-soft);
   background: var(--color-well);
+}
+
+/* An overlay surface: a panel that must stay legible over live content. */
+@utility sheet {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-sheet);
+  padding: 4px;
+}
+
+/* The text-only overlay has no surface, so the glyphs carry their own contrast. */
+@utility glance-text {
+  color: #fafafa;
+  --color-ink: #fafafa;
+  --color-ink-2: #e4e4e7;
+  --color-raised: rgb(9 9 11 / 0.7);
+  --color-ok: #3ee6a0;
+  --color-warm: #fbbf24;
+  --color-hot: #fb7185;
+  text-shadow:
+    0 0 2px #000,
+    0 1px 3px #000;
 }
 
 /* 2px ticks on a 5px pitch; colour comes from `color`. */
