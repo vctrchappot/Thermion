@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+/* Design tokens. See docs/design-system.md before adding a value. */
+@theme {
+  /* Surfaces, darkest to lightest */
+  --color-canvas: #09090b;
+  --color-shell: #0f0f11;
+  --color-well: #161619;
+  --color-raised: #212125;
+
+  /* Hairlines */
+  --color-line: #27272a;
+  --color-line-soft: #202023;
+  --color-line-strong: #3f3f46;
+
+  /* Ink */
+  --color-ink: #fafafa;
+  --color-ink-2: #a1a1aa;
+  --color-ink-3: #787881;
+  --color-tick: #34343a;
+
+  /* Status: the only colour in the interface */
+  --color-ok: #3ee6a0;
+  --color-warm: #fbbf24;
+  --color-hot: #fb7185;
+
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-well: 10px;
+  --radius-panel: 14px;
+
+  --font-sans: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-window="main"] body {
+  background: var(--color-canvas);
+}
+
+html[data-window="glance"],
+html[data-window="glance"] body {
+  background: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--color-ink-3);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px;
+}
+
+@utility panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border: 1px solid var(--color-line-soft);
+  border-radius: var(--radius-panel);
+  background: var(--color-shell);
+  padding: 4px;
+}
+
+@utility well {
+  border-radius: var(--radius-well);
+  border: 1px solid var(--color-line-soft);
+  background: var(--color-well);
+}
+
+/* 2px ticks on a 5px pitch; colour comes from `color`. */
+@utility ticks {
+  background-image: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px);
+}
+
+/* Horizontal slits that split a solid bar into stacked segments. */
+@utility segmented {
+  mask-image: repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 5px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
