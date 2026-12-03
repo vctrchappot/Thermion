@@ -373,7 +373,6 @@ mod tests {
             lhm_port: 8085,
             processes: true,
             video: true,
-            ..Default::default()
         };
         let mut collector = Collector::new();
         collector.poll(options);
