@@ -1,4 +1,5 @@
-import { Fan, Minus, PictureInPicture2, Search, Settings2, Square, Thermometer, X, type LucideIcon } from "lucide-react";
+import { Fan, Minus, PictureInPicture2, Search, Settings2, Square, X, type LucideIcon } from "lucide-react";
+import logo from "../../assets/icon.svg";
 import { duration } from "../lib/format";
 import { api } from "../lib/ipc";
 import type { Recording } from "../lib/types";
@@ -39,9 +40,7 @@ export function Titlebar({
   return (
     // "deep" lets the whole bar drag while buttons stay clickable.
     <div data-tauri-drag-region="deep" className="relative z-20 flex h-11 shrink-0 items-center gap-2 border-b border-line-soft pr-2 pl-3">
-      <span className="grid size-6 place-items-center rounded-chip border border-dashed border-line-strong">
-        <Thermometer size={13} strokeWidth={1.75} />
-      </span>
+      <img src={logo} alt="" draggable={false} className="size-6" />
       <span className="text-[13px] font-medium tracking-tight">Thermion</span>
       <div className="flex-1" />
       {recording?.active && (
