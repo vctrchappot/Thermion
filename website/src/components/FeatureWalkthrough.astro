@@ -2,13 +2,35 @@
 import StatusPill from "./StatusPill.astro";
 import LogoMark from "./LogoMark.astro";
 import { WALKTHROUGH_STEPS } from "../data/site";
+import { BALANCED_CURVE, R, dutyAt, linePath, recordedLabel } from "../data/readings";
+
+const { cpu, gpu, stats, recording, history } = R;
+const range = (s: { min: number; avg: number; max: number }, digits = 0) =>
+  [s.min, s.avg, s.max].map((v) => v.toFixed(digits)).join(" / ");
+const recordedKb = (recording.bytes / 1024).toFixed(1);
+
+// GPU temperature against the 85 °C alert limit.
+const chartY = (celsius: number) => 136 - ((celsius - 30) / 70) * 124;
+const gpuLine = linePath(history.map((p) => p.gpu), { x: 44, width: 544, top: 12, height: 124, min: 30, max: 100 });
+
+// The Balanced fan curve with the hottest measured temperature marked on it.
+const curveX = (celsius: number) => 44 + ((celsius - 20) / 80) * 540;
+const curveY = (duty: number) => 164 - (duty / 100) * 148;
+const markerC = Math.max(cpu.tempC, gpu.tempC);
+const curvePath = [
+  [20, BALANCED_CURVE[0][1]],
+  ...BALANCED_CURVE,
+  [100, 100],
+]
+  .map(([c, duty], i) => `${i ? "L" : "M"}${curveX(c).toFixed(1)} ${curveY(duty).toFixed(1)}`)
+  .join(" ");
 ---
 
 <div class="walkthrough-intro" data-reveal>
   <h2 class="section-title">Built as an instrument,<br />not a control center.</h2>
   <p class="section-lead">
-    Every tool serves live diagnostics and bounded memory. Unavailable sensors are explicitly
-    tagged <code class="mono">SIM</code> and excluded from alerts, history, and exports.
+    Every tool serves live diagnostics and bounded memory. Only measured values appear: the figures
+    below were recorded by Thermion {R.version} on a Ryzen AI laptop on {recordedLabel}.
   </p>
 </div>
 
@@ -42,37 +64,34 @@ import { WALKTHROUGH_STEPS } from "../data/site";
               <div class="walk-step__mobile-stage" data-preview-theme="matte">
                 {step.id === "dashboard" && (
                   <>
-                    <div class="t-sublabel"><span>CPU INSPECTOR · 1 H SESSION</span><span>SIM</span></div>
+                    <div class="t-sublabel"><span>CPU INSPECTOR · SESSION</span><span>MIN / AVG / MAX</span></div>
                     <div class="stage-kv">
-                      <span class="stage-kv__k">Package temp</span>
-                      <span class="stage-kv__v">41 °C / 53 °C / 72 °C</span>
+                      <span class="stage-kv__k">Temperature</span>
+                      <span class="stage-kv__v">{range(stats["cpu.tempC"])} °C</span>
                     </div>
                     <div class="stage-kv">
-                      <span class="stage-kv__k">Top process</span>
-                      <span class="stage-kv__v">rustc.exe · 18.4% · 1.24 GB</span>
+                      <span class="stage-kv__k">Power</span>
+                      <span class="stage-kv__v">{range(stats["cpu.powerW"])} W</span>
                     </div>
                   </>
                 )}
                 {step.id === "alerts" && (
                   <>
-                    <div class="stage-toast">
-                      <div class="stage-toast__top">
-                        <strong>GPU temperature high</strong>
-                        <StatusPill tone="hot" dot={false}>87 °C</StatusPill>
-                      </div>
-                      <div class="stage-toast__sub">Sustained above 85 °C for 10 s</div>
+                    <div class="stage-kv">
+                      <span class="stage-kv__k">GPU &ge; 85 °C for 10 s</span>
+                      <StatusPill tone="ok">Normal · {gpu.tempC.toFixed(0)} °C</StatusPill>
                     </div>
                     <div class="stage-kv">
-                      <span class="stage-kv__k">Thermal throttle watch</span>
-                      <StatusPill tone="ok">Armed · 2 s</StatusPill>
+                      <span class="stage-kv__k">Session peak</span>
+                      <span class="stage-kv__v">{stats["gpu.tempC"].max.toFixed(0)} °C</span>
                     </div>
                   </>
                 )}
                 {step.id === "logging" && (
                   <>
                     <div class="stage-kv">
-                      <StatusPill tone="hot">REC · 00:04:18</StatusPill>
-                      <span class="stage-kv__v">18.4 KB / 200 MB</span>
+                      <span class="stage-kv__k">{recording.samples} samples</span>
+                      <span class="stage-kv__v">{recordedKb} KB / 200 MB</span>
                     </div>
                     <div class="stage-kv">
                       <span class="stage-kv__k">Process names &amp; IPs</span>
@@ -84,8 +103,8 @@ import { WALKTHROUGH_STEPS } from "../data/site";
                   <>
                     <div class="t-sublabel"><span>FAN CURVE · BALANCED</span><span>READ-ONLY</span></div>
                     <div class="stage-kv">
-                      <span class="stage-kv__k">69 °C live marker</span>
-                      <span class="stage-kv__v">58% · 1680 RPM</span>
+                      <span class="stage-kv__k">{markerC.toFixed(0)} °C measured</span>
+                      <span class="stage-kv__v">curve asks {dutyAt(markerC).toFixed(0)}%</span>
                     </div>
                     <div class="stage-kv">
                       <span class="stage-kv__k">Safety floor</span>
@@ -121,7 +140,7 @@ import { WALKTHROUGH_STEPS } from "../data/site";
           </span>
           <div class="stage-panel__head-right">
             <span class="stage-panel__counter" data-walk-counter>01 / 05</span>
-            <span class="sim-tag">SIM</span>
+            <span class="sim-tag">Recorded</span>
           </div>
         </div>
 
@@ -132,7 +151,7 @@ import { WALKTHROUGH_STEPS } from "../data/site";
               <div class="stage-bar">
                 <div>
                   <div class="stage-bar__title">CPU Inspector</div>
-                  <div class="stage-bar__sub">AMD Ryzen 7 7800X3D · 1 h session ring</div>
+                  <div class="stage-bar__sub">{cpu.name} · {recording.samples} samples</div>
                 </div>
                 <div class="stage-segmented" aria-hidden="true">
                   <span class="stage-segmented__item is-on">Overview</span>
@@ -153,34 +172,19 @@ import { WALKTHROUGH_STEPS } from "../data/site";
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <td class="is-label">Package temp</td>
-                      <td class="is-cold">52 °C</td>
-                      <td>41 °C</td>
-                      <td>53 °C</td>
-                      <td class="is-warm">72 °C</td>
-                    </tr>
-                    <tr>
-                      <td class="is-label">CPU load</td>
-                      <td>24%</td>
-                      <td>4%</td>
-                      <td>29%</td>
-                      <td>86%</td>
-                    </tr>
-                    <tr>
-                      <td class="is-label">Peak clock</td>
-                      <td>4.65 GHz</td>
-                      <td>3.20 GHz</td>
-                      <td>4.58 GHz</td>
-                      <td>5.05 GHz</td>
-                    </tr>
-                    <tr>
-                      <td class="is-label">Package power</td>
-                      <td>51 W</td>
-                      <td>24 W</td>
-                      <td>56 W</td>
-                      <td>88 W</td>
-                    </tr>
+                    {[
+                      { label: "Temperature", now: cpu.tempC, s: stats["cpu.tempC"], unit: " °C", digits: 0 },
+                      { label: "CPU load", now: cpu.loadPct, s: stats["cpu.loadPct"], unit: "%", digits: 0 },
+                      { label: "Peak clock", now: cpu.clockGhz, s: stats["cpu.clockGhz"], unit: " GHz", digits: 2 },
+                      { label: "Power", now: cpu.powerW, s: stats["cpu.powerW"], unit: " W", digits: 0 },
+                    ].map((row) => (
+                      <tr>
+                        <td class="is-label">{row.label}</td>
+                        {[row.now, row.s.min, row.s.avg, row.s.max].map((value) => (
+                          <td>{value.toFixed(row.digits)}{row.unit}</td>
+                        ))}
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -188,86 +192,45 @@ import { WALKTHROUGH_STEPS } from "../data/site";
 
             <div class="stage-shell">
               <div class="stage-bar">
-                <span class="stage-bar__title">Top processes</span>
-                <span class="stage-bar__sub">On-demand only · discarded on close</span>
+                <span class="stage-bar__title">Per thread</span>
+                <span class="stage-bar__sub">{cpu.coreLoadsPct.length} logical processors</span>
               </div>
               <div class="stage-well">
-                <div class="stage-proc">
-                  <span class="stage-proc__name">rustc.exe</span>
-                  <div class="stage-proc__track"><div class="stage-proc__fill stage-proc__fill--hi"></div></div>
-                  <span class="stage-proc__nums">18.4% · 1.24 GB</span>
-                </div>
-                <div class="stage-proc">
-                  <span class="stage-proc__name">Code.exe</span>
-                  <div class="stage-proc__track"><div class="stage-proc__fill stage-proc__fill--mid"></div></div>
-                  <span class="stage-proc__nums">4.1% · 892 MB</span>
-                </div>
-                <div class="stage-proc">
-                  <span class="stage-proc__name">msedgewebview2.exe</span>
-                  <div class="stage-proc__track"><div class="stage-proc__fill stage-proc__fill--lo"></div></div>
-                  <span class="stage-proc__nums">0.7% · 98 MB</span>
-                </div>
+                <svg viewBox={`0 0 ${cpu.coreLoadsPct.length * 10} 48`} width="100%" height="48" preserveAspectRatio="none" aria-hidden="true">
+                  <g fill="var(--p-tick)">
+                    {cpu.coreLoadsPct.map((_, i) => (
+                      <rect x={i * 10} y="0" width="8" height="48" rx="1" />
+                    ))}
+                  </g>
+                  <g fill="var(--p-ink-2)">
+                    {cpu.coreLoadsPct.map((load, i) => (
+                      <rect x={i * 10} y={48 - Math.max(2, load * 0.48)} width="8" height={Math.max(2, load * 0.48)} rx="1" />
+                    ))}
+                  </g>
+                </svg>
               </div>
             </div>
           </div>
 
           <!-- 02: Authentic Alert Toast + Full-Width Calibrated Threshold Chart + Rule Matrix -->
           <div class="stage-view" data-walk-view="alerts">
-            <div class="stage-toast">
-              <div class="stage-toast__top">
-                <div>
-                  <strong>GPU temperature high</strong>
-                  <div class="stage-toast__sub">Exceeded 85 °C limit · native Windows notification</div>
-                </div>
-                <StatusPill tone="hot" dot={false}>87 °C</StatusPill>
-              </div>
-              <div class="stage-sustain">
-                <span>Sustain window</span>
-                <div class="stage-sustain__bar"><div class="stage-sustain__fill"></div></div>
-                <span>10 s / 10 s</span>
-              </div>
-            </div>
-
             <div class="stage-shell">
               <div class="stage-bar">
                 <span class="stage-bar__title">Threshold monitor</span>
-                <span class="stage-bar__sub">GPU Core · 60 s window · Limit 85 °C</span>
+                <span class="stage-bar__sub">GPU core · 60 s window · Limit 85 °C</span>
               </div>
               <div class="stage-well">
-                <svg class="stage-chart" viewBox="0 0 600 165" aria-label="Calibrated GPU temperature chart crossing 85 degrees Celsius alert threshold">
-                  <defs>
-                    <linearGradient id="alert-area" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.28" />
-                      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.16" />
-                      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.02" />
-                    </linearGradient>
-                  </defs>
-                  <!-- Breach band above 85 C -->
-                  <rect x="44" y="12" width="544" height="36" fill="rgba(244, 63, 94, 0.08)" />
-                  <!-- Horizontal calibrated grid -->
-                  <line x1="44" y1="12" x2="588" y2="12" stroke="var(--p-line)" stroke-dasharray="2 4" />
-                  <line x1="44" y1="48" x2="588" y2="48" stroke="var(--t-hot)" stroke-dasharray="5 4" stroke-width="1.3" />
-                  <line x1="44" y1="92" x2="588" y2="92" stroke="var(--p-line)" stroke-dasharray="2 4" />
-                  <line x1="44" y1="136" x2="588" y2="136" stroke="var(--p-line)" stroke-dasharray="2 4" />
-                  <!-- Y-axis labels -->
-                  <text x="38" y="16" text-anchor="end">100°</text>
-                  <text x="38" y="52" text-anchor="end" class="is-limit">85°</text>
-                  <text x="38" y="96" text-anchor="end">60°</text>
-                  <text x="38" y="140" text-anchor="end">40°</text>
-                  <!-- Sustain window highlight -->
-                  <rect x="432" y="12" width="118" height="124" fill="rgba(244, 63, 94, 0.07)" />
-                  <line x1="432" y1="12" x2="432" y2="136" stroke="var(--t-hot)" stroke-opacity="0.45" stroke-dasharray="3 3" />
-                  <!-- Temperature curve -->
-                  <path d="M44 114 L98 110 L152 104 L206 96 L260 85 L314 72 L368 58 L422 49 L456 42 L496 36 L544 38 L588 41 L588 136 L44 136 Z" fill="url(#alert-area)" />
-                  <path d="M44 114 L98 110 L152 104 L206 96 L260 85 L314 72 L368 58 L422 49 L456 42 L496 36 L544 38 L588 41" fill="none" stroke="var(--t-warm)" stroke-width="2.2" stroke-linejoin="round" />
-                  <path d="M422 49 L456 42 L496 36 L544 38 L588 41" fill="none" stroke="var(--t-hot)" stroke-width="2.4" stroke-linejoin="round" />
-                  <circle cx="496" cy="36" r="4.5" fill="var(--t-hot)" />
-                  <text x="496" y="26" text-anchor="middle" class="is-limit">87 °C · 10 s</text>
-                  <!-- X-axis labels -->
+                <svg class="stage-chart" viewBox="0 0 600 165" aria-label="Recorded GPU temperature staying below the 85 degrees Celsius alert limit">
+                  {[100, 85, 60, 40].map((c) => (
+                    <>
+                      <line x1="44" y1={chartY(c)} x2="588" y2={chartY(c)} stroke={c === 85 ? "var(--t-hot)" : "var(--p-line)"} stroke-dasharray={c === 85 ? "5 4" : "2 4"} />
+                      <text x="38" y={chartY(c) + 4} text-anchor="end" class={c === 85 ? "is-limit" : undefined}>{c}°</text>
+                    </>
+                  ))}
+                  <path d={`${gpuLine} L588 136 L44 136 Z`} fill="var(--t-cold)" fill-opacity="0.12" />
+                  <path d={gpuLine} fill="none" stroke="var(--t-cold)" stroke-width="2.2" stroke-linejoin="round" />
                   <text x="44" y="156" text-anchor="start">-60 s</text>
-                  <text x="180" y="156" text-anchor="middle">-45 s</text>
                   <text x="316" y="156" text-anchor="middle">-30 s</text>
-                  <text x="452" y="156" text-anchor="middle">-15 s</text>
                   <text x="588" y="156" text-anchor="end">now</text>
                 </svg>
               </div>
@@ -276,12 +239,12 @@ import { WALKTHROUGH_STEPS } from "../data/site";
             <div class="stage-shell">
               <div class="stage-well">
                 <div class="stage-kv">
-                  <span class="stage-kv__k">CPU Package &ge; 85 °C (10 s)</span>
-                  <StatusPill tone="ok">Normal · 52 °C</StatusPill>
+                  <span class="stage-kv__k">GPU core &ge; 85 °C (10 s)</span>
+                  <StatusPill tone="ok">Normal · {gpu.tempC.toFixed(0)} °C</StatusPill>
                 </div>
                 <div class="stage-kv">
-                  <span class="stage-kv__k">CPU &amp; GPU thermal throttle flag</span>
-                  <StatusPill tone="ok">Armed · 2 s sustain</StatusPill>
+                  <span class="stage-kv__k">CPU temperature &ge; 85 °C (10 s)</span>
+                  <StatusPill tone="ok">Normal · {cpu.tempC.toFixed(0)} °C</StatusPill>
                 </div>
               </div>
             </div>
@@ -292,8 +255,8 @@ import { WALKTHROUGH_STEPS } from "../data/site";
             <div class="stage-shell">
               <div class="stage-bar">
                 <div class="stage-bar__title">
-                  <StatusPill tone="hot">REC · 00:04:18</StatusPill>
-                  <span class="stage-bar__sub">258 samples · 18.4 KB / 200 MB</span>
+                  <StatusPill tone="neutral" dot={false}>Session</StatusPill>
+                  <span class="stage-bar__sub">{recording.samples} samples · {recordedKb} KB / 200 MB</span>
                 </div>
                 <div class="stage-segmented" aria-hidden="true">
                   <span class="stage-segmented__item is-on">CSV</span>
@@ -302,7 +265,7 @@ import { WALKTHROUGH_STEPS } from "../data/site";
               </div>
               <div class="stage-well">
                 <div class="t-sublabel">
-                  <span>Documents/Thermion/thermion-session-2026-12-03.csv</span>
+                  <span>Documents/Thermion/thermion-session-{R.recordedOn}….csv</span>
                   <span>AUTO-STOP 200 MB</span>
                 </div>
                 <div class="stage-cap-bar"><div class="stage-cap-bar__fill"></div></div>
@@ -326,34 +289,15 @@ import { WALKTHROUGH_STEPS } from "../data/site";
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <td>07:14:01.000Z</td>
-                      <td class="is-cold">52.1</td>
-                      <td>24.4%</td>
-                      <td class="is-warm">69.0</td>
-                      <td>46.2%</td>
-                    </tr>
-                    <tr>
-                      <td>07:14:02.000Z</td>
-                      <td class="is-cold">52.3</td>
-                      <td>25.1%</td>
-                      <td class="is-warm">69.4</td>
-                      <td>46.3%</td>
-                    </tr>
-                    <tr>
-                      <td>07:14:03.000Z</td>
-                      <td class="is-cold">51.9</td>
-                      <td>22.8%</td>
-                      <td class="is-warm">68.8</td>
-                      <td>46.2%</td>
-                    </tr>
-                    <tr class="is-new">
-                      <td>07:14:04.000Z</td>
-                      <td class="is-cold">52.0</td>
-                      <td>24.0%</td>
-                      <td class="is-warm">69.1</td>
-                      <td>46.3%</td>
-                    </tr>
+                    {recording.rows.map(([time, cpuTemp, load, gpuTemp, ram], i) => (
+                      <tr class={i === recording.rows.length - 1 ? "is-new" : undefined}>
+                        <td>{time.slice(11)}</td>
+                        <td class="is-cold">{Number(cpuTemp).toFixed(1)}</td>
+                        <td>{Number(load).toFixed(1)}%</td>
+                        <td class="is-cold">{Number(gpuTemp).toFixed(1)}</td>
+                        <td>{Number(ram).toFixed(1)}%</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -362,7 +306,7 @@ import { WALKTHROUGH_STEPS } from "../data/site";
             <div class="stage-shell">
               <div class="stage-well">
                 <div class="stage-kv">
-                  <span class="stage-kv__k">Process names, local IPs, hostnames, SIM tags</span>
+                  <span class="stage-kv__k">Process names, local IPs, hostnames</span>
                   <StatusPill tone="ok" dot={false}>Excluded</StatusPill>
                 </div>
               </div>
@@ -403,21 +347,16 @@ import { WALKTHROUGH_STEPS } from "../data/site";
                   <text x="38" y="131" text-anchor="end">25%</text>
                   <text x="38" y="168" text-anchor="end">0%</text>
                   <!-- 90 C safety floor line -->
-                  <line x1="516" y1="16" x2="516" y2="164" stroke="var(--t-hot)" stroke-opacity="0.55" stroke-dasharray="4 4" />
-                  <text x="512" y="156" text-anchor="end" class="is-limit">90 °C floor</text>
-                  <!-- 69 C live temp vertical marker -->
-                  <line x1="375" y1="16" x2="375" y2="164" stroke="var(--p-ink-3)" stroke-opacity="0.7" />
-                  <!-- Curve path -->
-                  <path d="M44 127 L146 127 L246 112 L348 86 L432 50 L516 16 L584 16" fill="none" stroke="url(#curve-thermal)" stroke-width="2.4" stroke-linejoin="round" />
-                  <!-- Live marker intersection -->
-                  <circle cx="375" cy="75" r="4.5" fill="var(--t-warm)" />
-                  <text x="365" y="64" text-anchor="end" class="is-live">69 °C &rarr; 58%</text>
-                  <!-- Curve control nodes -->
-                  <circle cx="146" cy="127" r="4.5" fill="var(--p-well)" stroke="var(--t-cold)" stroke-width="2" />
-                  <circle cx="246" cy="112" r="4.5" fill="var(--p-well)" stroke="var(--t-cool)" stroke-width="2" />
-                  <circle cx="348" cy="86" r="4.5" fill="var(--p-well)" stroke="var(--t-cool)" stroke-width="2" />
-                  <circle cx="432" cy="50" r="4.5" fill="var(--p-well)" stroke="var(--t-warm)" stroke-width="2" />
-                  <circle cx="516" cy="16" r="4.5" fill="var(--t-hot)" />
+                  <line x1={curveX(90)} y1="16" x2={curveX(90)} y2="164" stroke="var(--t-hot)" stroke-opacity="0.55" stroke-dasharray="4 4" />
+                  <text x={curveX(90) - 4} y="156" text-anchor="end" class="is-limit">90 °C floor</text>
+                  <!-- Measured temperature marker -->
+                  <line x1={curveX(markerC)} y1="16" x2={curveX(markerC)} y2="164" stroke="var(--p-ink-3)" stroke-opacity="0.7" />
+                  <path d={curvePath} fill="none" stroke="url(#curve-thermal)" stroke-width="2.4" stroke-linejoin="round" />
+                  {BALANCED_CURVE.map(([c, duty]) => (
+                    <circle cx={curveX(c)} cy={curveY(duty)} r="4.5" fill="var(--p-well)" stroke="var(--t-cool)" stroke-width="2" />
+                  ))}
+                  <circle cx={curveX(markerC)} cy={curveY(dutyAt(markerC))} r="4.5" fill="var(--t-cold)" />
+                  <text x={curveX(markerC) - 10} y={curveY(dutyAt(markerC)) - 11} text-anchor="end" class="is-live">{markerC.toFixed(0)} °C &rarr; {dutyAt(markerC).toFixed(0)}%</text>
                   <!-- X-axis labels -->
                   <text x="44" y="183" text-anchor="start">20 °C</text>
                   <text x="179" y="183" text-anchor="middle">40 °C</text>
@@ -430,14 +369,14 @@ import { WALKTHROUGH_STEPS } from "../data/site";
 
             <div class="stage-metrics-3">
               <div class="stage-metric-tile">
-                <div class="stage-metric-tile__k">GPU FAN (ADL)</div>
-                <div class="stage-metric-tile__v">1680 RPM</div>
-                <div class="stage-metric-tile__sub">58% duty · live</div>
+                <div class="stage-metric-tile__k">CPU</div>
+                <div class="stage-metric-tile__v">{cpu.tempC.toFixed(0)} °C</div>
+                <div class="stage-metric-tile__sub">firmware zone</div>
               </div>
               <div class="stage-metric-tile">
-                <div class="stage-metric-tile__k">CHASSIS (LHM)</div>
-                <div class="stage-metric-tile__v">920 RPM</div>
-                <div class="stage-metric-tile__sub">36% duty · opt.</div>
+                <div class="stage-metric-tile__k">GPU</div>
+                <div class="stage-metric-tile__v">{gpu.tempC.toFixed(0)} °C</div>
+                <div class="stage-metric-tile__sub">AMD ADL</div>
               </div>
               <div class="stage-metric-tile">
                 <div class="stage-metric-tile__k">SAFETY FLOOR</div>

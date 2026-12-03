@@ -1,6 +1,7 @@
 ---
 import StatusPill from "./StatusPill.astro";
 import LogoMark from "./LogoMark.astro";
+import { R, linePath, rate, recordedLabel, uptime } from "../data/readings";
 
 // Exact 54-tick 270-degree radial gauge geometry matching src/components/TickGauge.tsx
 // Lit ticks map directly along Thermion's thermal ramp: cold -> cool -> warm -> hot
@@ -50,10 +51,21 @@ function buildTicks(celsius: number, limit: number): Tick[] {
   });
 }
 
-// CPU cool-teal (52 °C), GPU warm load (69 °C core / 79 °C hotspot) to show the thermal ramp honestly
-const cpuTicks = buildTicks(52, 85);
-const gpuTicks = buildTicks(69, 85);
-const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12];
+const { cpu, gpu, memory, storage, network, history } = R;
+const drive = storage.drives[0];
+const cpuTicks = buildTicks(cpu.tempC, 85);
+const gpuTicks = buildTicks(gpu.tempC, 85);
+const ramPct = (memory.usedGb / memory.totalGb) * 100;
+const vramShare = gpu.vramUsedGb / gpu.vramTotalGb;
+const freeTb = (drive.totalGb - drive.usedGb) / 1024;
+
+// Temperature charts share the app's idea of a scale: 20 °C up to just past the limit.
+const tempBox = { width: 420, top: 4, height: 48, min: 20, max: 90 };
+const limitY = tempBox.top + tempBox.height * (1 - (85 - tempBox.min) / (tempBox.max - tempBox.min));
+const cpuLine = linePath(history.map((p) => p.cpu), tempBox);
+const gpuLine = linePath(history.map((p) => p.gpu), tempBox);
+const ramLine = linePath(history.map((p) => p.ram), { width: 240, top: 4, height: 40, min: 0, max: 100 });
+const netLine = linePath(history.map((p) => p.down), { width: 180, top: 4, height: 40, min: 0, max: Math.max(...history.map((p) => p.down)) });
 ---
 
 <div class="hero-stage" aria-label="Interactive Thermion desktop application preview">
@@ -63,7 +75,7 @@ const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12
     <div class="app-titlebar">
       <LogoMark size={22} uid="preview" />
       <span class="app-titlebar__name">Thermion</span>
-      <span class="sim-tag">SIM · sample readings</span>
+      <span class="sim-tag">Recorded · {recordedLabel}</span>
       <span class="app-titlebar__spacer"></span>
 
       <div class="theme-switcher" role="group" aria-label="Preview application theme" data-theme-switcher>
@@ -86,7 +98,7 @@ const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12
     </div>
 
     <div class="app-bento">
-      <!-- CPU Panel (cool zone: 52 °C) -->
+      <!-- CPU Panel -->
       <div class="t-panel t-panel--6">
         <div class="t-panel__head">
           <span class="t-panel__icon" aria-hidden="true">
@@ -97,37 +109,37 @@ const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12
           </span>
           <div class="t-panel__titles">
             <div class="t-panel__title">CPU</div>
-            <div class="t-panel__meta">AMD Ryzen 7 7800X3D</div>
+            <div class="t-panel__meta">{cpu.name}</div>
           </div>
-          <StatusPill tone="cold">Cool</StatusPill>
+          <StatusPill tone="ok">Normal</StatusPill>
         </div>
 
         <div class="t-well">
           <div class="t-dial-row">
-            <div class="t-gauge" role="img" aria-label="CPU package temperature 52 degrees Celsius">
+            <div class="t-gauge" role="img" aria-label={`CPU temperature ${cpu.tempC.toFixed(0)} degrees Celsius`}>
               <svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">
                 {cpuTicks.map((t) => (
                   <line x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke-width="1.8" stroke-linecap="round" stroke={t.stroke} />
                 ))}
               </svg>
               <div class="t-gauge__center">
-                <span class="t-gauge__val t-gauge__val--cold" data-sim-metric="cpuTemp">52</span>
-                <span class="t-gauge__cap">°C pkg</span>
+                <span class="t-gauge__val t-gauge__val--cold">{cpu.tempC.toFixed(0)}</span>
+                <span class="t-gauge__cap">°C zone</span>
               </div>
             </div>
 
             <div class="t-readouts">
               <div class="t-readout">
                 <span class="t-readout__k">Load</span>
-                <span class="t-readout__v"><span data-sim-metric="cpuLoad">24</span><span class="t-readout__u">%</span></span>
+                <span class="t-readout__v"><span>{cpu.loadPct.toFixed(0)}</span><span class="t-readout__u">%</span></span>
               </div>
               <div class="t-readout">
                 <span class="t-readout__k">Clock</span>
-                <span class="t-readout__v"><span data-sim-metric="cpuClock">4.65</span> <span class="t-readout__u">GHz</span></span>
+                <span class="t-readout__v"><span>{cpu.clockGhz.toFixed(2)}</span> <span class="t-readout__u">GHz</span></span>
               </div>
               <div class="t-readout">
                 <span class="t-readout__k">Power</span>
-                <span class="t-readout__v"><span data-sim-metric="cpuPower">51</span> <span class="t-readout__u">W</span></span>
+                <span class="t-readout__v"><span>{cpu.powerW.toFixed(0)}</span> <span class="t-readout__u">W</span></span>
               </div>
               <div class="t-readout">
                 <span class="t-readout__k">Limit</span>
@@ -137,24 +149,23 @@ const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12
           </div>
 
           <svg class="t-spark" viewBox="0 0 420 56" preserveAspectRatio="none" aria-hidden="true">
-            <line x1="0" y1="14" x2="420" y2="14" stroke="var(--p-line)" stroke-dasharray="2 4" />
             <line x1="0" y1="36" x2="420" y2="36" stroke="var(--p-line)" stroke-dasharray="2 4" />
-            <line x1="0" y1="8" x2="420" y2="8" stroke="var(--t-hot)" stroke-opacity="0.45" stroke-dasharray="4 4" />
-            <path d="M0 36 L35 34 L70 37 L105 31 L140 28 L175 30 L210 24 L245 27 L280 26 L315 22 L350 25 L385 23 L420 24 L420 56 L0 56 Z" fill="var(--t-cold)" fill-opacity="0.12" />
-            <path d="M0 36 L35 34 L70 37 L105 31 L140 28 L175 30 L210 24 L245 27 L280 26 L315 22 L350 25 L385 23 L420 24" fill="none" stroke="var(--t-cold)" stroke-width="1.8" />
+            <line x1="0" y1={limitY} x2="420" y2={limitY} stroke="var(--t-hot)" stroke-opacity="0.45" stroke-dasharray="4 4" />
+            <path d={`${cpuLine} L420 56 L0 56 Z`} fill="var(--t-cold)" fill-opacity="0.12" />
+            <path d={cpuLine} fill="none" stroke="var(--t-cold)" stroke-width="1.8" />
           </svg>
 
           <div>
-            <div class="t-sublabel"><span>PER THREAD</span><span>16 LOGICAL</span></div>
-            <svg viewBox="0 0 320 26" width="100%" height="26" preserveAspectRatio="none" aria-hidden="true">
+            <div class="t-sublabel"><span>PER THREAD</span><span>{cpu.coreLoadsPct.length} LOGICAL</span></div>
+            <svg viewBox={`0 0 ${cpu.coreLoadsPct.length * 10} 26`} width="100%" height="26" preserveAspectRatio="none" aria-hidden="true">
               <g fill="var(--p-tick)">
-                {threadHeights.map((_, i) => (
-                  <rect x={i * 20} y="0" width="16" height="26" rx="1.5" />
+                {cpu.coreLoadsPct.map((_, i) => (
+                  <rect x={i * 10} y="0" width="8" height="26" rx="1" />
                 ))}
               </g>
               <g fill="var(--p-ink-2)">
-                {threadHeights.map((h, i) => (
-                  <rect x={i * 20} y={26 - h} width="16" height={h} rx="1" />
+                {cpu.coreLoadsPct.map((load, i) => (
+                  <rect x={i * 10} y={26 - Math.max(2, load * 0.26)} width="8" height={Math.max(2, load * 0.26)} rx="1" />
                 ))}
               </g>
             </svg>
@@ -174,58 +185,57 @@ const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12
           </span>
           <div class="t-panel__titles">
             <div class="t-panel__title">GPU</div>
-            <div class="t-panel__meta">AMD Radeon RX 7800 XT</div>
+            <div class="t-panel__meta">{gpu.name}</div>
           </div>
-          <StatusPill tone="warm">Warm</StatusPill>
+          <StatusPill tone="ok">Normal</StatusPill>
         </div>
 
         <div class="t-well">
           <div class="t-dial-row">
-            <div class="t-gauge" role="img" aria-label="GPU core temperature 69 degrees Celsius">
+            <div class="t-gauge" role="img" aria-label={`GPU core temperature ${gpu.tempC.toFixed(0)} degrees Celsius`}>
               <svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">
                 {gpuTicks.map((t) => (
                   <line x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke-width="1.8" stroke-linecap="round" stroke={t.stroke} />
                 ))}
               </svg>
               <div class="t-gauge__center">
-                <span class="t-gauge__val t-gauge__val--warm" data-sim-metric="gpuTemp">69</span>
+                <span class="t-gauge__val t-gauge__val--cold">{gpu.tempC.toFixed(0)}</span>
                 <span class="t-gauge__cap">°C core</span>
               </div>
             </div>
 
             <div class="t-readouts">
               <div class="t-readout">
-                <span class="t-readout__k">Hotspot</span>
-                <span class="t-readout__v t-readout__v--warm"><span data-sim-metric="gpuHotspot">79</span> <span class="t-readout__u">°C</span></span>
-              </div>
-              <div class="t-readout">
                 <span class="t-readout__k">Load</span>
-                <span class="t-readout__v"><span data-sim-metric="gpuLoad">74</span><span class="t-readout__u">%</span></span>
-              </div>
-              <div class="t-readout">
-                <span class="t-readout__k">Fan</span>
-                <span class="t-readout__v"><span data-sim-metric="gpuFan">1680</span> <span class="t-readout__u">RPM</span></span>
+                <span class="t-readout__v"><span>{gpu.loadPct.toFixed(0)}</span> <span class="t-readout__u">%</span></span>
               </div>
               <div class="t-readout">
                 <span class="t-readout__k">Power</span>
-                <span class="t-readout__v"><span data-sim-metric="gpuPower">194</span> <span class="t-readout__u">W</span></span>
+                <span class="t-readout__v"><span>{gpu.powerW.toFixed(1)}</span> <span class="t-readout__u">W</span></span>
+              </div>
+              <div class="t-readout">
+                <span class="t-readout__k">Clock</span>
+                <span class="t-readout__v"><span>{gpu.coreClockMhz.toFixed(0)}</span> <span class="t-readout__u">MHz</span></span>
+              </div>
+              <div class="t-readout">
+                <span class="t-readout__k">Memory</span>
+                <span class="t-readout__v"><span>{gpu.memClockMhz.toFixed(0)}</span> <span class="t-readout__u">MHz</span></span>
               </div>
             </div>
           </div>
 
           <svg class="t-spark" viewBox="0 0 420 56" preserveAspectRatio="none" aria-hidden="true">
-            <line x1="0" y1="14" x2="420" y2="14" stroke="var(--p-line)" stroke-dasharray="2 4" />
             <line x1="0" y1="36" x2="420" y2="36" stroke="var(--p-line)" stroke-dasharray="2 4" />
-            <line x1="0" y1="8" x2="420" y2="8" stroke="var(--t-hot)" stroke-opacity="0.45" stroke-dasharray="4 4" />
-            <path d="M0 32 L42 30 L84 26 L126 24 L168 25 L210 21 L252 19 L294 22 L336 18 L378 17 L420 19 L420 56 L0 56 Z" fill="var(--t-warm)" fill-opacity="0.14" />
-            <path d="M0 32 L42 30 L84 26 L126 24 L168 25 L210 21 L252 19 L294 22 L336 18 L378 17 L420 19" fill="none" stroke="var(--t-warm)" stroke-width="1.8" />
+            <line x1="0" y1={limitY} x2="420" y2={limitY} stroke="var(--t-hot)" stroke-opacity="0.45" stroke-dasharray="4 4" />
+            <path d={`${gpuLine} L420 56 L0 56 Z`} fill="var(--t-cold)" fill-opacity="0.12" />
+            <path d={gpuLine} fill="none" stroke="var(--t-cold)" stroke-width="1.8" />
           </svg>
 
           <div>
-            <div class="t-sublabel"><span>VRAM</span><span>9.4 / 16.0 GB</span></div>
+            <div class="t-sublabel"><span>VRAM</span><span>{gpu.vramUsedGb.toFixed(1)} / {gpu.vramTotalGb.toFixed(1)} GB</span></div>
             <svg viewBox="0 0 320 20" width="100%" height="20" preserveAspectRatio="none" aria-hidden="true">
               <line x1="0" y1="10" x2="320" y2="10" stroke="var(--p-tick)" stroke-width="16" stroke-dasharray="2 3" />
-              <line x1="0" y1="10" x2="188" y2="10" stroke="var(--p-ink-2)" stroke-width="16" stroke-dasharray="2 3" />
+              <line x1="0" y1="10" x2={320 * vramShare} y2="10" stroke="var(--p-ink-2)" stroke-width="16" stroke-dasharray="2 3" />
             </svg>
           </div>
         </div>
@@ -242,28 +252,28 @@ const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12
           </span>
           <div class="t-panel__titles">
             <div class="t-panel__title">Memory</div>
-            <div class="t-panel__meta">32.0 GB DDR5 6000 MT/s</div>
+            <div class="t-panel__meta">{memory.totalGb.toFixed(1)} GB {memory.kind} {memory.speedMts} MT/s</div>
           </div>
           <StatusPill tone="ok">Normal</StatusPill>
         </div>
         <div class="t-well">
           <div class="t-sublabel">
-            <span><strong data-sim-metric="ramUsed">14.8</strong> GB used</span>
-            <span><span data-sim-metric="ramPct">46</span>%</span>
+            <span><strong>{memory.usedGb.toFixed(1)}</strong> GB used</span>
+            <span>{ramPct.toFixed(0)}%</span>
           </div>
           <svg viewBox="0 0 240 12" width="100%" height="12" preserveAspectRatio="none" aria-hidden="true">
             <line x1="0" y1="6" x2="240" y2="6" stroke="var(--p-tick)" stroke-width="10" stroke-dasharray="2 3" />
-            <line x1="0" y1="6" x2="110" y2="6" stroke="var(--p-ok)" stroke-width="10" stroke-dasharray="2 3" />
+            <line x1="0" y1="6" x2={2.4 * ramPct} y2="6" stroke="var(--p-ok)" stroke-width="10" stroke-dasharray="2 3" />
           </svg>
           <svg class="t-spark" viewBox="0 0 240 48" preserveAspectRatio="none" aria-hidden="true">
             <line x1="0" y1="16" x2="240" y2="16" stroke="var(--p-line)" stroke-dasharray="2 4" />
             <line x1="0" y1="34" x2="240" y2="34" stroke="var(--p-line)" stroke-dasharray="2 4" />
-            <path d="M0 30 L40 29 L80 28 L120 27 L160 28 L200 26 L240 27 L240 48 L0 48 Z" fill="var(--p-ok)" fill-opacity="0.1" />
-            <path d="M0 30 L40 29 L80 28 L120 27 L160 28 L200 26 L240 27" fill="none" stroke="var(--p-ok)" stroke-width="1.5" />
+            <path d={`${ramLine} L240 48 L0 48 Z`} fill="var(--p-ok)" fill-opacity="0.1" />
+            <path d={ramLine} fill="none" stroke="var(--p-ok)" stroke-width="1.5" />
           </svg>
           <div class="t-readouts">
-            <div class="t-readout"><span class="t-readout__k">Available</span><span class="t-readout__v">17.2 <span class="t-readout__u">GB</span></span></div>
-            <div class="t-readout"><span class="t-readout__k">Swap</span><span class="t-readout__v">0.8 / 8.0 <span class="t-readout__u">GB</span></span></div>
+            <div class="t-readout"><span class="t-readout__k">Available</span><span class="t-readout__v">{memory.availableGb.toFixed(1)} <span class="t-readout__u">GB</span></span></div>
+            <div class="t-readout"><span class="t-readout__k">Swap</span><span class="t-readout__v">{memory.swapUsedGb.toFixed(1)} / {memory.swapTotalGb.toFixed(1)} <span class="t-readout__u">GB</span></span></div>
           </div>
         </div>
       </div>
@@ -279,31 +289,24 @@ const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12
           </span>
           <div class="t-panel__titles">
             <div class="t-panel__title">Storage</div>
-            <div class="t-panel__meta">2 NVMe drives</div>
+            <div class="t-panel__meta">{storage.drives.length} NVMe drive</div>
           </div>
-          <StatusPill tone="cold">41 °C</StatusPill>
+          <StatusPill tone="ok">Normal</StatusPill>
         </div>
         <div class="t-well">
           <ul class="t-drives">
             <li class="t-drive">
               <div>
-                <div class="t-drive__name">Samsung 990 PRO 2 TB</div>
-                <div class="t-drive__sub">1.1 TB free · 98% health</div>
+                <div class="t-drive__name">{drive.name}</div>
+                <div class="t-drive__sub">{freeTb.toFixed(2)} TB free · {drive.healthPct}% health</div>
               </div>
-              <StatusPill tone="neutral" dot={false}>39 °C</StatusPill>
-            </li>
-            <li class="t-drive">
-              <div>
-                <div class="t-drive__name">WD_BLACK SN850X 1 TB</div>
-                <div class="t-drive__sub">482 GB free · 100% health</div>
-              </div>
-              <StatusPill tone="neutral" dot={false}>41 °C</StatusPill>
+              <StatusPill tone="neutral" dot={false}>{drive.tempC} °C</StatusPill>
             </li>
           </ul>
           <div class="t-stats-row">
-            <div><div class="t-stat__k">READ</div><div class="t-stat__v" data-sim-metric="diskRead">14.2 MB/s</div></div>
-            <div><div class="t-stat__k">WRITE</div><div class="t-stat__v" data-sim-metric="diskWrite">4.8 MB/s</div></div>
-            <div><div class="t-stat__k">HOTTEST</div><div class="t-stat__v">41 °C</div></div>
+            <div><div class="t-stat__k">READ</div><div class="t-stat__v">{rate(storage.readBps)}</div></div>
+            <div><div class="t-stat__k">WRITE</div><div class="t-stat__v">{rate(storage.writeBps)}</div></div>
+            <div><div class="t-stat__k">HOTTEST</div><div class="t-stat__v">{drive.tempC} °C</div></div>
           </div>
         </div>
       </div>
@@ -319,19 +322,18 @@ const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12
           </span>
           <div class="t-panel__titles">
             <div class="t-panel__title">Network</div>
-            <div class="t-panel__meta">Ethernet</div>
+            <div class="t-panel__meta">{network.interface}</div>
           </div>
         </div>
         <div class="t-well">
-          <div class="t-sublabel"><span><strong data-sim-metric="netDown">12.4 MB/s</strong></span><span>DOWN</span></div>
+          <div class="t-sublabel"><span><strong>{rate(network.downBps)}</strong></span><span>DOWN</span></div>
           <svg class="t-spark" viewBox="0 0 180 48" preserveAspectRatio="none" aria-hidden="true">
             <line x1="0" y1="16" x2="180" y2="16" stroke="var(--p-line)" stroke-dasharray="2 4" />
             <line x1="0" y1="34" x2="180" y2="34" stroke="var(--p-line)" stroke-dasharray="2 4" />
-            <path d="M0 36 L30 33 L60 22 L90 29 L120 19 L150 26 L180 24" fill="none" stroke="var(--p-ink-2)" stroke-width="1.6" />
+            <path d={netLine} fill="none" stroke="var(--p-ink-2)" stroke-width="1.6" />
           </svg>
           <div class="t-readouts">
-            <div class="t-readout"><span class="t-readout__k">Upload</span><span class="t-readout__v" data-sim-metric="netUp">1.6 MB/s</span></div>
-            <div class="t-readout"><span class="t-readout__k">Local IP</span><span class="t-readout__v">192.168.1.42</span></div>
+            <div class="t-readout"><span class="t-readout__k">Upload</span><span class="t-readout__v">{rate(network.upBps)}</span></div>
           </div>
         </div>
       </div>
@@ -349,8 +351,8 @@ const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12
     </div>
 
     <div class="app-statusbar">
-      <span>SIM · sample readings shown · Up 6 h 14 m</span>
-      <span>AMD ADL · LibreHardwareMonitor · Performance counters</span>
+      <span>Recorded by Thermion {R.version} · Up {uptime(R.uptimeS)}</span>
+      <span>{R.sources.join(" · ")}</span>
     </div>
   </div>
 </div>

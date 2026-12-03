@@ -115,7 +115,7 @@ RAM timings and frame rate (FPS) are not offered: neither can be read without a
 kernel driver or administrator tracing. Whatever a system does not expose shows
 as `–`.
 
-Only a Windows desktop with an AMD CPU and GPU has been run on real hardware.
+Only Windows 11 machines with AMD hardware (a desktop and a Ryzen AI laptop) have been run.
 Part of the Linux reader is unit-tested against a fake sysfs tree; macOS, the
 NVIDIA path, batteries and the LibreHardwareMonitor bridge against a live server
 are untested.

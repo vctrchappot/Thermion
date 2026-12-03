@@ -150,28 +150,6 @@ if (preview && mobileExpandBtn) {
   });
 }
 
-// 6. Gentle live-ticking simulated metrics (respects reduced motion)
-const simNodes = document.querySelectorAll<HTMLElement>("[data-sim-metric]");
-if (simNodes.length && !reducedMotion) {
-  const frames = [
-    { cpuTemp: "52", cpuLoad: "24", cpuClock: "4.65", cpuPower: "51", gpuTemp: "69", gpuHotspot: "79", gpuLoad: "74", gpuFan: "1680", gpuPower: "194", ramUsed: "14.8", ramPct: "46", diskRead: "14.2 MB/s", diskWrite: "4.8 MB/s", netDown: "12.4 MB/s", netUp: "1.6 MB/s" },
-    { cpuTemp: "53", cpuLoad: "27", cpuClock: "4.72", cpuPower: "54", gpuTemp: "70", gpuHotspot: "80", gpuLoad: "77", gpuFan: "1710", gpuPower: "201", ramUsed: "14.9", ramPct: "47", diskRead: "18.6 MB/s", diskWrite: "5.2 MB/s", netDown: "14.1 MB/s", netUp: "1.9 MB/s" },
-    { cpuTemp: "51", cpuLoad: "21", cpuClock: "4.58", cpuPower: "49", gpuTemp: "68", gpuHotspot: "78", gpuLoad: "71", gpuFan: "1645", gpuPower: "188", ramUsed: "14.8", ramPct: "46", diskRead: "9.4 MB/s", diskWrite: "3.9 MB/s", netDown: "10.8 MB/s", netUp: "1.4 MB/s" },
-    { cpuTemp: "52", cpuLoad: "25", cpuClock: "4.68", cpuPower: "52", gpuTemp: "69", gpuHotspot: "79", gpuLoad: "75", gpuFan: "1690", gpuPower: "197", ramUsed: "15.0", ramPct: "47", diskRead: "15.8 MB/s", diskWrite: "6.1 MB/s", netDown: "13.2 MB/s", netUp: "1.8 MB/s" },
-  ] as const;
-
-  let tick = 0;
-  window.setInterval(() => {
-    if (document.hidden) return;
-    tick = (tick + 1) % frames.length;
-    const sample = frames[tick];
-    simNodes.forEach((node) => {
-      const key = node.dataset.simMetric as keyof typeof sample;
-      if (key in sample) node.textContent = sample[key];
-    });
-  }, 2400);
-}
-
 // 7. Sticky Accordion Scrollytelling Capabilities (scroll-linked track + click + 01 / 05 counter)
 const walkthroughTrack = document.querySelector<HTMLElement>("[data-walkthrough-track]");
 const walkthrough = document.querySelector<HTMLElement>("[data-walkthrough]");

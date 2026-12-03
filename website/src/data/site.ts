@@ -49,9 +49,9 @@ export const SITE = {
   policyUpdated: "2026-12-03",
   signingState: "pending" as "pending" | "active",
   release: {
-    version: "v0.2.0",
-    numericVersion: "0.2.0",
-    date: "2026-12-02",
+    version: "v0.3.0",
+    numericVersion: "0.3.0",
+    date: "2026-12-03",
     checksumsUrl:
       "https://github.com/vctrchappot/Thermion/releases/latest/download/SHA256SUMS.txt",
   },
@@ -66,8 +66,8 @@ export const ARTIFACTS: ReleaseArtifact[] = [
     url: "https://github.com/vctrchappot/Thermion/releases/latest/download/Thermion-Setup.exe",
     format: "NSIS (.exe)",
     arch: "x64",
-    size: "2.11 MB",
-    sha256: "698e2ea93d9ff4cbd185358931a4b65941c019175720266368108293a07858c6",
+    size: "2.12 MB",
+    sha256: "9751e1e7926b05fabb4095e7e0e8819d44dd6896939c7742a2785c49b64410c4",
     recommended: true,
     summary: "Per-user NSIS setup with Start Menu shortcut and standard Windows uninstaller.",
     bullets: [
@@ -85,7 +85,7 @@ export const ARTIFACTS: ReleaseArtifact[] = [
     format: "Standalone (.exe)",
     arch: "x64",
     size: "7.86 MB",
-    sha256: "ca2bfb94deef6a2beaeb2d4e0465ffe2a50e90e4463004a4ec62fdabc238c29a",
+    sha256: "ad1e907a1449ff69787bd1503b275fb7449ed5d14379fe1fa6b7851781d394f3",
     recommended: false,
     summary: "Single self-contained executable that runs directly from any folder.",
     bullets: [
@@ -97,7 +97,7 @@ export const ARTIFACTS: ReleaseArtifact[] = [
 ];
 
 export const HERO_SPECS = [
-  { label: "INSTALLER", value: "2.11 MB" },
+  { label: "INSTALLER", value: "2.12 MB" },
   { label: "TRAY RAM", value: "~11 MB" },
   { label: "PRIVILEGES", value: "No admin" },
   { label: "KERNEL DRIVER", value: "None" },
@@ -113,7 +113,7 @@ export const WALKTHROUGH_STEPS = [
     title: "Bento dashboard & detail drawers",
     sentence:
       "60-second sparklines for CPU, GPU, memory, storage, and network — click any card for 1 m to 1 h history, per-thread clocks, NVMe wear, and on-demand top five processes.",
-    meta: ["60 s fine + 1 h coarse ring", "SIM badge on unavailable sensors"],
+    meta: ["60 s fine + 1 h coarse ring", "Measured values only"],
   },
   {
     id: "alerts",
@@ -131,7 +131,7 @@ export const WALKTHROUGH_STEPS = [
     title: "Streaming CSV & JSON recordings",
     sentence:
       "Stream live sessions straight to disk or export the last hour in one click. Files contain UTC timestamps and measured numbers only — never process names or IPs.",
-    meta: ["Documents/Thermion/ · 200 MB cap", "Simulated values excluded"],
+    meta: ["Documents/Thermion/ · 200 MB cap", "Measured numbers only"],
   },
   {
     id: "cooling",

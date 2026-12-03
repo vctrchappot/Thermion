@@ -1,4 +1,7 @@
 ---
+import { R, rate, recordedLabel } from "../data/readings";
+
+const ramPct = (R.memory.usedGb / R.memory.totalGb) * 100;
 ---
 
 <div data-reveal>
@@ -42,30 +45,30 @@
         <span class="glance-pill__item">
           <span class="glance-pill__dot" aria-hidden="true"></span>
           <span class="glance-pill__k">CPU</span>
-          <span><span data-sim-metric="cpuTemp">52</span> °C</span>
+          <span>{R.cpu.tempC.toFixed(0)} °C</span>
         </span>
         <span class="glance-pill__sep" aria-hidden="true"></span>
         <span class="glance-pill__item">
-          <span class="glance-pill__dot glance-pill__dot--warm" aria-hidden="true"></span>
+          <span class="glance-pill__dot" aria-hidden="true"></span>
           <span class="glance-pill__k">GPU</span>
-          <span><span data-sim-metric="gpuTemp">69</span> °C</span>
+          <span>{R.gpu.tempC.toFixed(0)} °C</span>
         </span>
         <span class="glance-pill__sep" aria-hidden="true"></span>
         <span class="glance-pill__item">
           <span class="glance-pill__k">RAM</span>
-          <span><span data-sim-metric="ramPct">46</span>%</span>
+          <span>{ramPct.toFixed(0)}%</span>
         </span>
         <span class="glance-pill__sep" aria-hidden="true"></span>
         <span class="glance-pill__item">
           <span class="glance-pill__k">NET</span>
-          <span data-sim-metric="netDown">12.4 MB/s</span>
+          <span>{rate(R.network.downBps)}</span>
         </span>
       </div>
     </div>
 
     <div class="desktop-stage__foot">
       <span>DOCKED · TOP CENTER</span>
-      <span class="sim-tag">SIM</span>
+      <span class="sim-tag">Recorded {recordedLabel}</span>
     </div>
   </div>
 
