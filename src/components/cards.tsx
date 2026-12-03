@@ -153,7 +153,7 @@ export function GpuCard({ snapshot, history, settings, onInspect }: Props) {
           {gpu.hotspotC != null && <Readout label="Hotspot" value={temp(gpu.hotspotC, settings.unit)} unit={unitLabel(settings.unit)} />}
           <Readout label="Load" value={num(gpu.loadPct)} unit="%" />
           {gpu.fanRpm != null && <Readout label="Fan" value={num(gpu.fanRpm)} unit="RPM" />}
-          <Readout label="Power" value={num(gpu.powerW)} unit="W" />
+          <Readout label="Power" value={num(gpu.powerW, (gpu.powerW ?? 10) < 10 ? 1 : 0)} unit="W" />
           {gpu.hotspotC == null && <Readout label="Clock" value={num(gpu.coreClockMhz)} unit="MHz" />}
           {gpu.fanRpm == null && <Readout label="Memory" value={num(gpu.memClockMhz)} unit="MHz" />}
         </div>

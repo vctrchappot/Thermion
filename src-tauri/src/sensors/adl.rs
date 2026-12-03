@@ -23,7 +23,6 @@ const INFO_ACTIVITY_GFX: usize = 19;
 const ASIC_POWER: usize = 23;
 const TEMPERATURE_HOTSPOT: usize = 27;
 const TEMPERATURE_GFX: usize = 28;
-const GFX_POWER: usize = 30;
 /// Only integrated GPUs (APUs) report this sensor.
 const CPU_POWER: usize = 33;
 /// Share of time throttled by GPU, memory and regulator temperature.
@@ -231,14 +230,14 @@ impl AdlSource {
             gpu.throttle_detection = Some("driver thermal throttle counters");
             gpu.is_throttling = throttle.iter().any(|&pct| pct > 0.0);
         }
-        // On an APU the board and ASIC figures cover the whole chip, CPU cores
-        // included, so take the graphics share there.
-        let power = if read(CPU_POWER).is_some() {
-            read(GFX_POWER)
-        } else {
-            read(BOARD_POWER).or_else(|| read(ASIC_POWER))
-        };
-        fill(&mut gpu.power_w, power);
+        // On an APU these figures cover the whole chip, CPU cores included. The
+        // graphics share comes from the Windows energy meter instead.
+        if read(CPU_POWER).is_none() {
+            fill(
+                &mut gpu.power_w,
+                read(BOARD_POWER).or_else(|| read(ASIC_POWER)),
+            );
+        }
         fill(&mut gpu.vram_total_gb, self.vram_total_gb);
 
         if let Some(usage) = self.vram_usage {

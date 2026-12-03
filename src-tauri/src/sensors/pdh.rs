@@ -160,6 +160,15 @@ fn package_watts(meters: &[(String, f64)]) -> Option<f32> {
     (watts > 0.0).then_some(watts as f32)
 }
 
+/// An integrated GPU's own power in watts, where the energy meter names it.
+fn graphics_watts(meters: &[(String, f64)]) -> Option<f32> {
+    meters
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("GPU Power"))
+        .map(|(_, milliwatts)| (milliwatts / 1000.0) as f32)
+        .filter(|&watts| watts > 0.0)
+}
+
 /// Hottest firmware thermal zone that is named after the CPU, in °C. Zones with
 /// generic names are skipped: they often report a constant. The counter is in
 /// tenths of a kelvin.
@@ -261,10 +270,9 @@ impl PdhSource {
         }
 
         // Present on machines that expose a Windows energy meter.
-        fill(
-            &mut snap.cpu.power_w,
-            package_watts(&self.query.values(self.energy)),
-        );
+        let meters = self.query.values(self.energy);
+        fill(&mut snap.cpu.power_w, package_watts(&meters));
+        fill(&mut snap.gpu.power_w, graphics_watts(&meters));
 
         // Without a package sensor, many laptops still publish a CPU thermal zone
         // that needs neither a driver nor administrator rights.
@@ -384,7 +392,7 @@ impl PdhSource {
 
 #[cfg(test)]
 mod tests {
-    use super::{cpu_zone_celsius, package_watts, processor_index};
+    use super::{cpu_zone_celsius, graphics_watts, package_watts, processor_index};
 
     fn named(entries: &[(&str, f64)]) -> Vec<(String, f64)> {
         entries
@@ -403,6 +411,13 @@ mod tests {
             package_watts(&named(&[("RAPL_Package0_Core0_CORE", 1.0)])),
             None
         );
+    }
+
+    #[test]
+    fn reads_integrated_graphics_power() {
+        let meters = named(&[("Apu Power", 17000.0), ("GPU Power", 1500.0)]);
+        assert_eq!(graphics_watts(&meters), Some(1.5));
+        assert_eq!(graphics_watts(&named(&[("CPU Power", 9000.0)])), None);
     }
 
     #[test]
