@@ -3,6 +3,8 @@
 export interface Cpu {
   name: string;
   tempC: number | null;
+  /** Set when tempC is not a package sensor. */
+  tempSource: string | null;
   coreTempsC: number[];
   loadPct: number | null;
   coreLoadsPct: number[];
@@ -111,7 +113,6 @@ export interface Snapshot {
   host: Host;
   fans: Fan[];
   processes: { byCpu: Process[]; byMemory: Process[] } | null;
-  simulated: string[];
   sources: string[];
 }
 
@@ -178,7 +179,6 @@ export interface Settings {
   alertOnThrottle: boolean;
   rules: Rule[];
   minimizeToTray: boolean;
-  simulateMissing: boolean;
   glanceMode: boolean;
   glanceDock: Dock;
   glanceStyle: GlanceStyle;

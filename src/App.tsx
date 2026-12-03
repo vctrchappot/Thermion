@@ -45,18 +45,10 @@ interface Toast {
 }
 
 function footnote(snapshot: Snapshot): string | null {
-  const simulated = snapshot.simulated.length > 0;
-  const noCpuTemp = snapshot.cpu.tempC == null || snapshot.simulated.includes("cpu.tempC");
-  const parts = [];
-  if (simulated) parts.push("SIM marks simulated values.");
-  if (noCpuTemp) {
-    parts.push(
-      navigator.userAgent.includes("Windows")
-        ? "For real CPU temperature, run LibreHardwareMonitor as administrator with its web server on."
-        : "CPU temperature is not exposed on this system.",
-    );
-  }
-  return parts.join(" ") || null;
+  if (snapshot.cpu.tempC != null) return null;
+  return navigator.userAgent.includes("Windows")
+    ? "For CPU temperature, run LibreHardwareMonitor as administrator with its web server on."
+    : "CPU temperature is not exposed on this system.";
 }
 
 function hostLine({ host }: Snapshot): string {

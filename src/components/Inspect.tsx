@@ -7,7 +7,7 @@ import { axisMetric, formatMetric, limitFor, metricColor, minSpan } from "../lib
 import { tempStatus, usageStatus } from "../lib/status";
 import type { Process, Settings, Snapshot, Stats } from "../lib/types";
 import { Sparkline } from "./Sparkline";
-import { Button, Chip, Dot, Overlay, Readout, Section, Segmented, Sim, TickBar } from "./ui";
+import { Button, Chip, Dot, Overlay, Readout, Section, Segmented, TickBar } from "./ui";
 
 export type Target = "cpu" | "gpu" | "memory" | "storage" | "network";
 export type Tab = "overview" | "cores" | "drives" | "history" | "processes";
@@ -35,7 +35,7 @@ type Row = [string, string];
 
 const ROWS: Record<Target, Row[]> = {
   cpu: [
-    ["cpu.tempC", "Package temp"],
+    ["cpu.tempC", "Temperature"],
     ["cpu.loadPct", "Load"],
     ["cpu.clockGhz", "Peak clock"],
     ["cpu.powerW", "Package power"],
@@ -72,7 +72,7 @@ const ROWS: Record<Target, Row[]> = {
 
 const CHARTS: Record<Target, Row[]> = {
   cpu: [
-    ["cpu.tempC", "Package temperature"],
+    ["cpu.tempC", "Temperature"],
     ["cpu.loadPct", "Load"],
     ["cpu.powerW", "Package power"],
     ["cpu.clockGhz", "Peak clock"],
@@ -97,7 +97,7 @@ const CHARTS: Record<Target, Row[]> = {
   ],
 };
 
-/** The live value behind a metric key, including simulated ones. */
+/** The live value behind a metric key. */
 export function currentValue(snapshot: Snapshot, key: string): number | null {
   switch (key) {
     case "memory.usedPct":
@@ -144,14 +144,13 @@ function StatTable({ rows, snapshot, stats, settings }: { rows: Row[]; snapshot:
           </tr>
         </thead>
         <tbody>
-          {rows.map(([key, label]) => {
+          {rows.filter(([key]) => currentValue(snapshot, key) != null || stats[key]).map(([key, label]) => {
             const now = currentValue(snapshot, key);
             const stat = stats[key];
             return (
               <tr key={key} className="border-t border-dashed border-line">
                 <th className="truncate py-1.5 text-left font-sans font-normal text-ink-2">
                   {label}
-                  <Sim show={snapshot.simulated.includes(key)} />
                 </th>
                 <td style={{ color: limitFor(key, settings) != null && now != null ? metricColor(key, now, settings) : undefined }}>
                   {cell(key, now ?? undefined)}
@@ -185,7 +184,7 @@ function HistoryView({ rows, snapshot, settings }: { rows: Row[]; snapshot: Snap
   return (
     <>
       <Segmented label="Time range" value={windowS} options={RANGES} onChange={setWindowS} />
-      {rows.map(([key, label]) => {
+      {rows.filter(([key]) => currentValue(snapshot, key) != null || series[key]?.length).map(([key, label]) => {
         const points = series[key] ?? [];
         const now = currentValue(snapshot, key);
         return (
@@ -207,7 +206,7 @@ function HistoryView({ rows, snapshot, settings }: { rows: Row[]; snapshot: Snap
               />
             ) : (
               <p className="grid h-28 place-items-center text-center text-[11px] text-ink-3">
-                {snapshot.simulated.includes(key) ? "Simulated values are not recorded." : "No measurements for this reading."}
+                No measurements for this reading.
               </p>
             )}
           </div>
@@ -239,7 +238,7 @@ function Cores({ snapshot, stats, settings }: { snapshot: Snapshot; stats: Stats
 
   return (
     <>
-      <Section title="Core temperatures" aside={<Sim show={snapshot.simulated.includes("cpu.coreTempsC")} />}>
+      <Section title="Core temperatures">
         {cpu.coreTempsC.length ? (
           <div className="grid grid-cols-4 gap-1.5">
             {cpu.coreTempsC.map((t, i) => (
@@ -324,8 +323,6 @@ function Processes({ snapshot, target }: { snapshot: Snapshot; target: Target })
 }
 
 function Drives({ snapshot, settings }: { snapshot: Snapshot; settings: Settings }) {
-  const sim = (path: string) => snapshot.simulated.includes(path);
-
   return (
     <>
       {snapshot.storage.drives.map((drive) => {
@@ -350,11 +347,11 @@ function Drives({ snapshot, settings }: { snapshot: Snapshot; settings: Settings
               <TickBar pct={used} color={usageStatus(used) === "hot" ? "var(--color-hot)" : undefined} label={`${drive.name} used`} className="h-4" />
             </div>
             <div>
-              <Readout label="Health" value={num(drive.healthPct)} unit="% endurance left" />
-              <Readout label="Wear" value={num(drive.wearPct)} unit="% of rated" />
+              {drive.healthPct != null && <Readout label="Health" value={num(drive.healthPct)} unit="% endurance left" />}
+              {drive.wearPct != null && <Readout label="Wear" value={num(drive.wearPct)} unit="% of rated" />}
               <Readout label="Read" value={rate(drive.readBps, settings.rateUnit)} />
               <Readout label="Write" value={rate(drive.writeBps, settings.rateUnit)} />
-              <Readout label="Active" value={num(drive.activePct)} unit="%" simulated={sim(`storage.${drive.id}.activePct`)} />
+              <Readout label="Active" value={num(drive.activePct)} unit="%" />
             </div>
           </Section>
         );
@@ -397,7 +394,6 @@ function Overview({ target, snapshot, stats, settings }: { target: Target; snaps
             <Readout label="Type" value={memory.kind ?? DASH} />
             <Readout label="Speed" value={num(memory.speedMts)} unit="MT/s" />
             <Readout label="Modules" value={num(memory.modules)} />
-            <Readout label="Timings" value="Not exposed" />
           </div>
         </Section>
       )}
@@ -412,7 +408,7 @@ function Overview({ target, snapshot, stats, settings }: { target: Target; snaps
       )}
       <StatTable rows={ROWS[target]} snapshot={snapshot} stats={stats} settings={settings} />
       <p className="px-1 text-[11px] text-ink-3">
-        {DASH} means the system does not expose the reading. Simulated values are left out of session figures.
+        Only readings this system delivers are listed.
       </p>
     </>
   );

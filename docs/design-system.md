@@ -95,7 +95,7 @@ Digits are always `tabular-nums` so live values do not shift.
 - 4 px grid. 12 px between panels and inside wells.
 - Radius: panel 14, well 10, control 8, chip 6. Nested radii step down.
 - Depth comes from surface steps and hairlines. No drop shadows.
-- Dashed borders mean "frame, not content": icon tiles, dividers, the `SIM` tag.
+- Dashed borders mean "frame, not content": icon tiles and dividers.
 
 ## Components
 
@@ -116,11 +116,10 @@ Digits are always `tabular-nums` so live values do not shift.
 - **Glance**: pill and vertical dock are translucent surfaces; the text overlay
   has none, so it uses white glyphs with a dark halo in every theme.
 
-## Simulated data
+## Measured data only
 
-Anything invented is visibly different: a dashed `SIM` tag, a dashed sparkline,
-dimmed gauge ticks. It never reaches alerts, the tray, statistics, history or
-exports.
+Nothing on screen is invented. A reading the system does not deliver is left out
+of lists, or shown as `–` where the layout needs the slot.
 
 ## Motion and performance
 

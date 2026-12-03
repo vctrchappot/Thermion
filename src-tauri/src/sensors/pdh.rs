@@ -10,7 +10,7 @@ use windows_sys::Win32::System::Performance::{
     PDH_MORE_DATA,
 };
 
-use super::{fill, Drive, Snapshot};
+use super::{fill, plausible_temp, Drive, Snapshot};
 
 /// Not exported by `windows-sys`; lets "% Processor Performance" exceed 100.
 const PDH_FMT_NOCAP100: u32 = 0x8000;
@@ -134,9 +134,41 @@ pub struct PdhSource {
     disk_write: Option<PDH_HCOUNTER>,
     disk_idle: Option<PDH_HCOUNTER>,
     energy: Option<PDH_HCOUNTER>,
+    thermal_zones: Option<PDH_HCOUNTER>,
     gpu_memory: Option<PDH_HCOUNTER>,
     /// Standby and modified lists: what Task Manager calls "Cached".
     cache: Vec<PDH_HCOUNTER>,
+}
+
+/// Package power in watts from the energy meter's milliwatt instances. Intel
+/// names it `RAPL_PackageN_PKG`, AMD laptops `CPU Power`.
+fn package_watts(meters: &[(String, f64)]) -> Option<f32> {
+    let sum = |matches: &dyn Fn(&str) -> bool| {
+        meters
+            .iter()
+            .filter(|(name, _)| matches(&name.to_ascii_uppercase()))
+            .map(|(_, milliwatts)| milliwatts / 1000.0)
+            .sum::<f64>()
+    };
+    // Never add the two: they would describe the same silicon twice.
+    let rapl = sum(&|name| name.ends_with("_PKG"));
+    let watts = if rapl > 0.0 {
+        rapl
+    } else {
+        sum(&|name| name == "CPU POWER")
+    };
+    (watts > 0.0).then_some(watts as f32)
+}
+
+/// Hottest firmware thermal zone that is named after the CPU, in °C. Zones with
+/// generic names are skipped: they often report a constant. The counter is in
+/// tenths of a kelvin.
+fn cpu_zone_celsius(zones: &[(String, f64)]) -> Option<f32> {
+    zones
+        .iter()
+        .filter(|(name, _)| name.to_ascii_uppercase().contains("CPU"))
+        .filter_map(|(_, decikelvin)| plausible_temp((decikelvin / 10.0 - 273.15) as f32))
+        .reduce(f32::max)
 }
 
 /// Parses `"0,5"` (group, processor) instance names; totals are skipped.
@@ -156,6 +188,7 @@ impl PdhSource {
         let disk_write = add(r"\PhysicalDisk(*)\Disk Write Bytes/sec");
         let disk_idle = add(r"\PhysicalDisk(*)\% Idle Time");
         let energy = add(r"\Energy Meter(*)\Power");
+        let thermal_zones = add(r"\Thermal Zone Information(*)\High Precision Temperature");
         let gpu_memory = generic_gpu
             .then(|| add(r"\GPU Adapter Memory(*)\Dedicated Usage"))
             .flatten();
@@ -181,6 +214,7 @@ impl PdhSource {
             disk_write,
             disk_idle,
             energy,
+            thermal_zones,
             gpu_memory,
             cache,
         })
@@ -226,16 +260,17 @@ impl PdhSource {
             }
         }
 
-        // Present on machines exposing RAPL through the Windows energy meter (mW).
-        let package = self
-            .query
-            .values(self.energy)
-            .into_iter()
-            .filter(|(name, _)| name.to_ascii_uppercase().ends_with("_PKG"))
-            .map(|(_, milliwatts)| milliwatts / 1000.0)
-            .sum::<f64>();
-        if package > 0.0 {
-            fill(&mut snap.cpu.power_w, Some(package as f32));
+        // Present on machines that expose a Windows energy meter.
+        fill(
+            &mut snap.cpu.power_w,
+            package_watts(&self.query.values(self.energy)),
+        );
+
+        // Without a package sensor, many laptops still publish a CPU thermal zone
+        // that needs neither a driver nor administrator rights.
+        if snap.cpu.temp_c.is_none() {
+            snap.cpu.temp_c = cpu_zone_celsius(&self.query.values(self.thermal_zones));
+            snap.cpu.temp_source = snap.cpu.temp_c.map(|_| "firmware thermal zone");
         }
 
         if let Some(limit) = self.query.value(self.cpu_limit) {
@@ -244,7 +279,7 @@ impl PdhSource {
             // so thermal throttling is only reported alongside a real, high
             // temperature. Without one it stays undetectable.
             if let (Some(temp), Some(flags)) =
-                (snap.real_cpu_temp(), self.query.value(self.cpu_limit_flags))
+                (snap.cpu.temp_c, self.query.value(self.cpu_limit_flags))
             {
                 snap.cpu.throttle_detection = Some("OS performance limit at high temperature");
                 snap.cpu.is_throttling = flags > 0.0 && limit < 100.0 && temp >= THROTTLE_TEMP_C;
@@ -349,7 +384,33 @@ impl PdhSource {
 
 #[cfg(test)]
 mod tests {
-    use super::processor_index;
+    use super::{cpu_zone_celsius, package_watts, processor_index};
+
+    fn named(entries: &[(&str, f64)]) -> Vec<(String, f64)> {
+        entries
+            .iter()
+            .map(|&(name, value)| (name.to_string(), value))
+            .collect()
+    }
+
+    #[test]
+    fn finds_package_power_under_either_name() {
+        let amd = named(&[("Apu Power", 17000.0), ("CPU Power", 9000.0)]);
+        assert_eq!(package_watts(&amd), Some(9.0));
+        let intel = named(&[("RAPL_Package0_PKG", 15000.0), ("CPU Power", 9000.0)]);
+        assert_eq!(package_watts(&intel), Some(15.0));
+        assert_eq!(
+            package_watts(&named(&[("RAPL_Package0_Core0_CORE", 1.0)])),
+            None
+        );
+    }
+
+    #[test]
+    fn only_cpu_thermal_zones_count() {
+        let zones = named(&[(r"\_TZ.CHGZ", 3500.0), (r"\_TZ.CPUZ", 3231.5)]);
+        assert_eq!(cpu_zone_celsius(&zones).map(f32::round), Some(50.0));
+        assert_eq!(cpu_zone_celsius(&named(&[(r"\_TZ.TZ00", 3000.0)])), None);
+    }
 
     #[test]
     fn reads_processor_instance_names() {

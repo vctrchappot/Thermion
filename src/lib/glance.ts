@@ -8,7 +8,6 @@ export interface Reading {
   value: string;
   /** Heat or pressure; absent for plain figures. */
   status?: Status;
-  simulated: boolean;
 }
 
 interface GlanceMetric {
@@ -18,8 +17,6 @@ interface GlanceMetric {
   width: number;
   read: (snapshot: Snapshot, settings: Settings) => Reading;
 }
-
-const sim = (s: Snapshot, path: string) => s.simulated.includes(path);
 
 function hottestDrive(s: Snapshot) {
   const drives = s.storage.drives.filter((d) => d.tempC != null);
@@ -34,26 +31,25 @@ export const GLANCE_METRICS: Record<string, GlanceMetric> = {
     read: (s, set) => ({
       value: `${temp(s.cpu.tempC, set.unit)}°`,
       status: tempStatus(s.cpu.tempC, set.cpuThresholdC),
-      simulated: sim(s, "cpu.tempC"),
     }),
   },
   cpuLoad: {
     name: "CPU load",
     label: "CPU",
     width: 4,
-    read: (s) => ({ value: `${num(s.cpu.loadPct)}%`, simulated: sim(s, "cpu.loadPct") }),
+    read: (s) => ({ value: `${num(s.cpu.loadPct)}%` }),
   },
   cpuClock: {
     name: "CPU clock",
     label: "CLK",
     width: 7,
-    read: (s) => ({ value: `${num(s.cpu.clockGhz, 2)}GHz`, simulated: sim(s, "cpu.clockGhz") }),
+    read: (s) => ({ value: `${num(s.cpu.clockGhz, 2)}GHz` }),
   },
   cpuPower: {
     name: "CPU power",
     label: "CPU",
     width: 4,
-    read: (s) => ({ value: `${num(s.cpu.powerW)}W`, simulated: sim(s, "cpu.powerW") }),
+    read: (s) => ({ value: `${num(s.cpu.powerW)}W` }),
   },
   gpuTemp: {
     name: "GPU temperature",
@@ -62,20 +58,19 @@ export const GLANCE_METRICS: Record<string, GlanceMetric> = {
     read: (s, set) => ({
       value: `${temp(s.gpu.tempC, set.unit)}°`,
       status: tempStatus(s.gpu.tempC, set.gpuThresholdC),
-      simulated: sim(s, "gpu.tempC"),
     }),
   },
   gpuLoad: {
     name: "GPU load",
     label: "GPU",
     width: 4,
-    read: (s) => ({ value: `${num(s.gpu.loadPct)}%`, simulated: sim(s, "gpu.loadPct") }),
+    read: (s) => ({ value: `${num(s.gpu.loadPct)}%` }),
   },
   gpuPower: {
     name: "GPU power",
     label: "GPU",
     width: 4,
-    read: (s) => ({ value: `${num(s.gpu.powerW)}W`, simulated: sim(s, "gpu.powerW") }),
+    read: (s) => ({ value: `${num(s.gpu.powerW)}W` }),
   },
   ram: {
     name: "Memory used",
@@ -83,7 +78,7 @@ export const GLANCE_METRICS: Record<string, GlanceMetric> = {
     width: 4,
     read: (s) => {
       const used = percent(s.memory.usedGb, s.memory.totalGb);
-      return { value: `${num(used)}%`, status: usageStatus(used), simulated: sim(s, "memory.usedGb") };
+      return { value: `${num(used)}%`, status: usageStatus(used) };
     },
   },
   net: {
@@ -92,7 +87,6 @@ export const GLANCE_METRICS: Record<string, GlanceMetric> = {
     width: 19,
     read: (s, set) => ({
       value: `↓${rate(s.network.downBps, set.rateUnit)} ↑${rate(s.network.upBps, set.rateUnit)}`,
-      simulated: false,
     }),
   },
   disk: {
@@ -104,7 +98,6 @@ export const GLANCE_METRICS: Record<string, GlanceMetric> = {
       return {
         value: drive ? `${temp(drive.tempC, set.unit)}°` : DASH,
         status: tempStatus(drive?.tempC, set.storageThresholdC),
-        simulated: !!drive && sim(s, `storage.${drive.id}.tempC`),
       };
     },
   },
@@ -112,6 +105,6 @@ export const GLANCE_METRICS: Record<string, GlanceMetric> = {
     name: "GPU fan",
     label: "FAN",
     width: 7,
-    read: (s) => ({ value: `${num(s.gpu.fanRpm)}rpm`, simulated: sim(s, "gpu.fanRpm") }),
+    read: (s) => ({ value: `${num(s.gpu.fanRpm)}rpm` }),
   },
 };

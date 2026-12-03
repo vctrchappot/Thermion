@@ -287,12 +287,13 @@ pub fn update(app: &AppHandle, snap: &Snapshot, settings: &Settings, cache: &mut
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
     };
-    // Simulated values never reach the tray.
     let cpu = snap
-        .real_cpu_temp()
+        .cpu
+        .temp_c
         .map(|t| (t, settings.cpu_threshold_c, "CPU"));
     let gpu = snap
-        .real_gpu_temp()
+        .gpu
+        .temp_c
         .map(|t| (t, settings.gpu_threshold_c, "GPU"));
     let shown = match settings.tray_source {
         TraySource::Auto => cpu.or(gpu),

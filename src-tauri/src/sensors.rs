@@ -8,12 +8,9 @@
 //! 3. OS facilities (PDH counters, storage IOCTLs, Linux sysfs)
 //! 4. `sysinfo`
 //!
-//! Optionally, empty headline fields are then filled with simulated values. Those
-//! are always listed in `Snapshot::simulated` so the UI can label them and so
-//! that alerts, history, exports and the tray never act on invented numbers.
+//! Only measured values are reported: nothing is estimated or filled in.
 
 pub mod lhm;
-pub mod mock;
 mod types;
 
 mod battery;
@@ -62,7 +59,6 @@ pub(crate) fn plausible_temp(t: f32) -> Option<f32> {
 pub struct PollOptions {
     /// LibreHardwareMonitor web server port; 0 disables it.
     pub lhm_port: u16,
-    pub simulate_missing: bool,
     /// Collect the top processes (expensive).
     pub processes: bool,
     /// Collect video encode/decode load (expensive on Windows).
@@ -83,7 +79,6 @@ pub struct Collector {
     network: network::NetworkSource,
     processes: processes::ProcessSource,
     lhm: lhm::Client,
-    mock: mock::Mock,
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     nvml: Option<nvml::NvmlSource>,
     #[cfg(target_os = "windows")]
@@ -131,7 +126,6 @@ impl Collector {
             network: network::NetworkSource::new(),
             processes: processes::ProcessSource::default(),
             lhm: lhm::Client::new(),
-            mock: mock::Mock::new(),
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             nvml,
             #[cfg(target_os = "windows")]
@@ -180,10 +174,6 @@ impl Collector {
                     pct: snap.gpu.fan_pct,
                 },
             );
-        }
-
-        if options.simulate_missing {
-            self.mock.fill(&mut snap);
         }
 
         self.ticks = self.ticks.wrapping_add(1);
@@ -359,13 +349,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn simulated_values_are_not_treated_as_real() {
-        let mut snap = Snapshot::default();
-        mock::Mock::new().fill(&mut snap);
-        assert!(snap.cpu.temp_c.is_some());
-        assert!(snap.real_cpu_temp().is_none());
-        assert!(snap.real_gpu_temp().is_none());
-        assert!(snap.real_storage_temp().is_none());
+    fn unmeasured_readings_stay_empty() {
+        let snap = Snapshot::default();
+        assert!(snap.cpu.temp_c.is_none());
+        assert!(snap.hottest_drive_temp().is_none());
         // History, statistics, rules and exports are fed from `metrics`.
         assert_eq!(snap.metrics(), Vec::new());
     }

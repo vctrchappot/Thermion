@@ -24,14 +24,12 @@ export function TickGauge({
   celsius,
   limit,
   color,
-  simulated,
   label,
   children,
 }: {
   celsius: number | null;
   limit: number;
   color: string;
-  simulated: boolean;
   label: string;
   children: ReactNode;
 }) {
@@ -55,7 +53,6 @@ export function TickGauge({
             strokeWidth="1.7"
             strokeLinecap="round"
             stroke={i < lit ? color : i === limitTick ? "var(--color-ink-2)" : "var(--color-tick)"}
-            opacity={i < lit && simulated ? 0.45 : 1}
           />
         ))}
       </svg>

@@ -19,7 +19,6 @@ interface Props {
   /** Smallest vertical range, so sensor noise does not look like a spike. */
   minSpan?: number;
   threshold?: number;
-  dashed?: boolean;
   className?: string;
   windowMs?: number;
 }
@@ -37,7 +36,6 @@ export function Sparkline({
   label,
   minSpan = 20,
   threshold,
-  dashed = false,
   className = "",
   windowMs = HISTORY_MS,
 }: Props) {
@@ -148,7 +146,6 @@ export function Sparkline({
                   strokeWidth="1.5"
                   strokeLinejoin="round"
                   strokeLinecap="round"
-                  strokeDasharray={dashed ? "3 4" : undefined}
                 />
               </g>
             );

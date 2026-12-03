@@ -3837,7 +3837,7 @@ dependencies = [
 
 [[package]]
 name = "thermion"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libloading 0.9.1",
  "nvml-wrapper",

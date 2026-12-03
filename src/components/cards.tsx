@@ -6,7 +6,7 @@ import { STATUS_COLOR, tempStatus, usageStatus } from "../lib/status";
 import type { HistoryPoint, Settings, Snapshot } from "../lib/types";
 import { Sparkline } from "./Sparkline";
 import { TickGauge } from "./TickGauge";
-import { Chip, Dot, Panel, Readout, Segmented, Sim, Stat, StatusChip, TickBar } from "./ui";
+import { Chip, Dot, Panel, Readout, Segmented, Stat, StatusChip, TickBar } from "./ui";
 
 interface Props {
   snapshot: Snapshot;
@@ -14,8 +14,6 @@ interface Props {
   settings: Settings;
   onInspect: () => void;
 }
-
-const simulatedIn = (snapshot: Snapshot) => (path: string) => snapshot.simulated.includes(path);
 
 function tempFormat(settings: Settings) {
   return (celsius: number) => `${toUnit(celsius, settings.unit).toFixed(0)}°`;
@@ -25,13 +23,11 @@ function Dial({
   celsius,
   limit,
   settings,
-  simulated,
   caption,
 }: {
   celsius: number | null;
   limit: number;
   settings: Settings;
-  simulated: boolean;
   caption: string;
 }) {
   return (
@@ -39,18 +35,12 @@ function Dial({
       celsius={celsius}
       limit={limit}
       color={STATUS_COLOR[tempStatus(celsius, limit)]}
-      simulated={simulated}
       label={`${caption} temperature`}
     >
       <span className="font-mono text-[34px] leading-none tracking-tight tabular-nums">{temp(celsius, settings.unit)}</span>
       <span className="mt-1 text-[11px] text-ink-3">
         {unitLabel(settings.unit)} {caption}
       </span>
-      {simulated && (
-        <span className="absolute bottom-1">
-          <Sim show />
-        </span>
-      )}
     </TickGauge>
   );
 }
@@ -72,7 +62,6 @@ function HeatChip({ throttling, celsius, limit }: { throttling: boolean; celsius
 
 export function CpuCard({ snapshot, history, settings, onInspect }: Props) {
   const { cpu } = snapshot;
-  const sim = simulatedIn(snapshot);
   const status = tempStatus(cpu.tempC, settings.cpuThresholdC);
   const [view, setView] = useState<"load" | "temp">("load");
   const coreTemps = cpu.coreTempsC;
@@ -87,11 +76,11 @@ export function CpuCard({ snapshot, history, settings, onInspect }: Props) {
       aside={<HeatChip throttling={cpu.isThrottling} celsius={cpu.tempC} limit={settings.cpuThresholdC} />}
     >
       <div className="flex items-center gap-4">
-        <Dial celsius={cpu.tempC} limit={settings.cpuThresholdC} settings={settings} simulated={sim("cpu.tempC")} caption="package" />
+        <Dial celsius={cpu.tempC} limit={settings.cpuThresholdC} settings={settings} caption={cpu.tempSource ? "firmware" : "package"} />
         <div className="min-w-0 flex-1">
-          <Readout label="Load" value={num(cpu.loadPct)} unit="%" simulated={sim("cpu.loadPct")} />
-          <Readout label="Clock" value={num(cpu.clockGhz, 2)} unit="GHz" simulated={sim("cpu.clockGhz")} />
-          <Readout label="Power" value={num(cpu.powerW)} unit="W" simulated={sim("cpu.powerW")} />
+          <Readout label="Load" value={num(cpu.loadPct)} unit="%" />
+          <Readout label="Clock" value={num(cpu.clockGhz, 2)} unit="GHz" />
+          <Readout label="Power" value={num(cpu.powerW)} unit="W" />
           <Readout label="Limit" value={temp(settings.cpuThresholdC, settings.unit)} unit={unitLabel(settings.unit)} />
         </div>
       </div>
@@ -102,7 +91,6 @@ export function CpuCard({ snapshot, history, settings, onInspect }: Props) {
         color={STATUS_COLOR[status]}
         format={tempFormat(settings)}
         threshold={settings.cpuThresholdC}
-        dashed={sim("cpu.tempC")}
       />
       <div>
         <Caption
@@ -113,7 +101,6 @@ export function CpuCard({ snapshot, history, settings, onInspect }: Props) {
           }
         >
           {showTemps ? "Per core" : "Per thread"}
-          <Sim show={showTemps && sim("cpu.coreTempsC")} />
         </Caption>
         {showTemps ? (
           <div className="grid h-8 auto-cols-fr grid-flow-col gap-1 overflow-x-auto">
@@ -148,7 +135,6 @@ export function CpuCard({ snapshot, history, settings, onInspect }: Props) {
 
 export function GpuCard({ snapshot, history, settings, onInspect }: Props) {
   const { gpu } = snapshot;
-  const sim = simulatedIn(snapshot);
   const status = tempStatus(gpu.tempC, settings.gpuThresholdC);
   const vram = percent(gpu.vramUsedGb, gpu.vramTotalGb);
 
@@ -161,12 +147,15 @@ export function GpuCard({ snapshot, history, settings, onInspect }: Props) {
       aside={<HeatChip throttling={gpu.isThrottling} celsius={gpu.tempC} limit={settings.gpuThresholdC} />}
     >
       <div className="flex items-center gap-4">
-        <Dial celsius={gpu.tempC} limit={settings.gpuThresholdC} settings={settings} simulated={sim("gpu.tempC")} caption="core" />
+        <Dial celsius={gpu.tempC} limit={settings.gpuThresholdC} settings={settings} caption="core" />
         <div className="min-w-0 flex-1">
-          <Readout label="Hotspot" value={temp(gpu.hotspotC, settings.unit)} unit={unitLabel(settings.unit)} simulated={sim("gpu.hotspotC")} />
-          <Readout label="Load" value={num(gpu.loadPct)} unit="%" simulated={sim("gpu.loadPct")} />
-          <Readout label="Fan" value={num(gpu.fanRpm)} unit="RPM" simulated={sim("gpu.fanRpm")} />
-          <Readout label="Power" value={num(gpu.powerW)} unit="W" simulated={sim("gpu.powerW")} />
+          {/* A GPU without a hotspot sensor or fan shows its clocks instead. */}
+          {gpu.hotspotC != null && <Readout label="Hotspot" value={temp(gpu.hotspotC, settings.unit)} unit={unitLabel(settings.unit)} />}
+          <Readout label="Load" value={num(gpu.loadPct)} unit="%" />
+          {gpu.fanRpm != null && <Readout label="Fan" value={num(gpu.fanRpm)} unit="RPM" />}
+          <Readout label="Power" value={num(gpu.powerW)} unit="W" />
+          {gpu.hotspotC == null && <Readout label="Clock" value={num(gpu.coreClockMhz)} unit="MHz" />}
+          {gpu.fanRpm == null && <Readout label="Memory" value={num(gpu.memClockMhz)} unit="MHz" />}
         </div>
       </div>
       <Sparkline
@@ -176,7 +165,6 @@ export function GpuCard({ snapshot, history, settings, onInspect }: Props) {
         color={STATUS_COLOR[status]}
         format={tempFormat(settings)}
         threshold={settings.gpuThresholdC}
-        dashed={sim("gpu.tempC")}
       />
       <div>
         <Caption
@@ -187,7 +175,6 @@ export function GpuCard({ snapshot, history, settings, onInspect }: Props) {
           }
         >
           VRAM
-          <Sim show={sim("gpu.vramUsedGb")} />
         </Caption>
         <TickBar pct={vram} label="VRAM usage" className="h-8" />
       </div>
@@ -197,7 +184,6 @@ export function GpuCard({ snapshot, history, settings, onInspect }: Props) {
 
 export function MemoryCard({ snapshot, history, onInspect }: Props) {
   const { memory } = snapshot;
-  const sim = simulatedIn(snapshot);
   const used = percent(memory.usedGb, memory.totalGb);
   const status = usageStatus(used);
   const spec = [memory.kind, memory.speedMts && `${memory.speedMts} MT/s`].filter(Boolean).join(" ");
@@ -213,7 +199,6 @@ export function MemoryCard({ snapshot, history, onInspect }: Props) {
       <div className="flex items-baseline gap-2">
         <span className="font-mono text-[28px] leading-none tracking-tight tabular-nums">{num(memory.usedGb, 1)}</span>
         <span className="text-xs text-ink-3">GB used</span>
-        <Sim show={sim("memory.usedGb")} />
         <span className="ml-auto font-mono text-[13px] tabular-nums" style={{ color: STATUS_COLOR[status] }}>
           {num(used)}%
         </span>
@@ -226,7 +211,6 @@ export function MemoryCard({ snapshot, history, onInspect }: Props) {
         color={STATUS_COLOR[status]}
         format={(v) => `${v.toFixed(0)}%`}
         minSpan={10}
-        dashed={sim("memory.usedGb")}
       />
       <div>
         <Readout label="Available" value={num(memory.availableGb, 1)} unit="GB" swatch="var(--color-tick)" />
@@ -240,7 +224,6 @@ export function MemoryCard({ snapshot, history, onInspect }: Props) {
 
 export function StorageCard({ snapshot, history, settings, onInspect }: Props) {
   const { storage } = snapshot;
-  const sim = simulatedIn(snapshot);
   const temps = storage.drives.flatMap((d) => (d.tempC == null ? [] : [d.tempC]));
   const hottest = temps.length ? Math.max(...temps) : null;
   const status = tempStatus(hottest, settings.storageThresholdC);
@@ -274,7 +257,6 @@ export function StorageCard({ snapshot, history, settings, onInspect }: Props) {
               <div className="w-16 shrink-0">
                 <TickBar pct={used} label={`${drive.name} capacity used`} />
               </div>
-              <Sim show={sim(`storage.${drive.id}.tempC`) || sim("storage.drives")} />
               <Chip status={driveStatus}>
                 {drive.tempC == null ? DASH : `${temp(drive.tempC, settings.unit)}${unitLabel(settings.unit)}`}
               </Chip>
@@ -290,11 +272,10 @@ export function StorageCard({ snapshot, history, settings, onInspect }: Props) {
         format={tempFormat(settings)}
         minSpan={10}
         threshold={settings.storageThresholdC}
-        dashed={storage.drives.every((d) => sim(`storage.${d.id}.tempC`))}
       />
       <div className="grid grid-cols-3 gap-3 border-t border-dashed border-line pt-2">
-        <Stat label="Read" value={rate(storage.readBps, settings.rateUnit)} simulated={sim("storage.readBps")} />
-        <Stat label="Write" value={rate(storage.writeBps, settings.rateUnit)} simulated={sim("storage.writeBps")} />
+        <Stat label="Read" value={rate(storage.readBps, settings.rateUnit)} />
+        <Stat label="Write" value={rate(storage.writeBps, settings.rateUnit)} />
         <Stat label="Hottest" value={hottest == null ? DASH : `${temp(hottest, settings.unit)}${unitLabel(settings.unit)}`} />
       </div>
     </Panel>

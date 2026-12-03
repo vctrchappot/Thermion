@@ -200,9 +200,6 @@ function General(props: Props & { onError: (message: string | null) => void }) {
       </Section>
 
       <Section title="Sensors">
-        <Row label="Simulate missing sensors" hint="Fills gaps with fake values marked SIM. They are never logged or alerted on.">
-          <Toggle label="Simulate missing sensors" checked={settings.simulateMissing} onChange={(simulateMissing) => onChange({ simulateMissing })} />
-        </Row>
         <Row label="LibreHardwareMonitor port" hint="Its web server supplies CPU temperature on Windows. 0 turns this off.">
           <NumberField
             label="LibreHardwareMonitor port"

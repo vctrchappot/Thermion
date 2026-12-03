@@ -350,7 +350,6 @@ fn run(app: AppHandle, wake: Receiver<()>) {
         let recording = state.recording().active;
         let options = PollOptions {
             lhm_port: settings.lhm_port,
-            simulate_missing: settings.simulate_missing,
             processes: visible && state.watch_processes.load(Ordering::Relaxed),
             video: recording || (visible && state.watch_video.load(Ordering::Relaxed)),
         };

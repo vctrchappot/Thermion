@@ -7,6 +7,8 @@ use serde::Serialize;
 pub struct Cpu {
     pub name: String,
     pub temp_c: Option<f32>,
+    /// Set when `temp_c` is not a package sensor, e.g. a firmware thermal zone.
+    pub temp_source: Option<&'static str>,
     pub core_temps_c: Vec<f32>,
     pub load_pct: Option<f32>,
     /// Load per logical processor.
@@ -158,33 +160,16 @@ pub struct Snapshot {
     pub fans: Vec<Fan>,
     /// Only collected while a view that shows it is open.
     pub processes: Option<TopProcesses>,
-    /// Paths of fields holding simulated values, e.g. `cpu.tempC`.
-    pub simulated: Vec<String>,
     /// Names of the data sources that answered.
     pub sources: Vec<String>,
 }
 
 impl Snapshot {
-    pub fn is_simulated(&self, path: &str) -> bool {
-        self.simulated.iter().any(|p| p == path)
-    }
-
-    /// CPU temperature only if it was actually measured.
-    pub fn real_cpu_temp(&self) -> Option<f32> {
-        self.cpu.temp_c.filter(|_| !self.is_simulated("cpu.tempC"))
-    }
-
-    /// GPU temperature only if it was actually measured.
-    pub fn real_gpu_temp(&self) -> Option<f32> {
-        self.gpu.temp_c.filter(|_| !self.is_simulated("gpu.tempC"))
-    }
-
     /// Hottest measured drive.
-    pub fn real_storage_temp(&self) -> Option<f32> {
+    pub fn hottest_drive_temp(&self) -> Option<f32> {
         self.storage
             .drives
             .iter()
-            .filter(|d| !self.is_simulated(&format!("storage.{}.tempC", d.id)))
             .filter_map(|d| d.temp_c)
             .reduce(f32::max)
     }
@@ -197,15 +182,12 @@ impl Snapshot {
     }
 
     /// Every *measured* numeric reading, keyed by a stable path. Session stats,
-    /// history, alert rules and exports are all built from this, so simulated
-    /// values never reach any of them.
+    /// history, alert rules and exports are all built from this.
     pub fn metrics(&self) -> Vec<(String, f32)> {
         let mut out = Vec::with_capacity(64);
         let mut push = |key: &str, value: Option<f32>| {
             if let Some(value) = value.filter(|v| v.is_finite()) {
-                if !self.is_simulated(key) {
-                    out.push((key.to_string(), value));
-                }
+                out.push((key.to_string(), value));
             }
         };
 
@@ -230,15 +212,13 @@ impl Snapshot {
         push("gpu.decoderPct", gpu.decoder_pct);
         push("gpu.videoPct", gpu.video_pct);
 
-        if !self.is_simulated("memory.usedGb") {
-            push("memory.usedGb", self.memory.used_gb);
-            push("memory.usedPct", self.memory_used_pct());
-        }
+        push("memory.usedGb", self.memory.used_gb);
+        push("memory.usedPct", self.memory_used_pct());
 
         let rate = |v: Option<f64>| v.map(|v| v as f32);
         push("storage.readBps", rate(self.storage.read_bps));
         push("storage.writeBps", rate(self.storage.write_bps));
-        push("storage.hottestC", self.real_storage_temp());
+        push("storage.hottestC", self.hottest_drive_temp());
         for drive in &self.storage.drives {
             let id = &drive.id;
             push(&format!("storage.{id}.tempC"), drive.temp_c);
@@ -249,10 +229,8 @@ impl Snapshot {
         push("net.downBps", rate(self.network.down_bps));
         push("net.upBps", rate(self.network.up_bps));
 
-        if !self.is_simulated("cpu.coreTempsC") {
-            for (i, t) in cpu.core_temps_c.iter().enumerate() {
-                push(&format!("cpu.core.{i}.tempC"), Some(*t));
-            }
+        for (i, t) in cpu.core_temps_c.iter().enumerate() {
+            push(&format!("cpu.core.{i}.tempC"), Some(*t));
         }
         for (i, load) in cpu.core_loads_pct.iter().enumerate() {
             push(&format!("cpu.thread.{i}.loadPct"), Some(*load));

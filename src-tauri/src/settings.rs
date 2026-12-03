@@ -98,8 +98,6 @@ pub struct Settings {
     pub alert_on_throttle: bool,
     pub rules: Vec<Rule>,
     pub minimize_to_tray: bool,
-    /// Fill missing sensors with clearly labelled simulated values.
-    pub simulate_missing: bool,
     pub glance_mode: bool,
     pub glance_dock: Dock,
     pub glance_style: GlanceStyle,
@@ -131,7 +129,6 @@ impl Default for Settings {
             alert_on_throttle: true,
             rules: Vec::new(),
             minimize_to_tray: true,
-            simulate_missing: true,
             glance_mode: false,
             glance_dock: Dock::Top,
             glance_style: GlanceStyle::Pill,
@@ -283,7 +280,7 @@ mod tests {
 
     #[test]
     fn a_version_one_file_keeps_its_choices() {
-        let old = r#"{"unit":"f","pollMs":2000,"glanceDock":"bottom","glanceMode":true}"#;
+        let old = r#"{"simulateMissing":true,"unit":"f","pollMs":2000,"glanceDock":"bottom","glanceMode":true}"#;
         let settings = serde_json::from_str::<Settings>(old).unwrap().sanitized();
         assert_eq!(settings.unit, Unit::F);
         assert_eq!(settings.glance_dock, Dock::Bottom);

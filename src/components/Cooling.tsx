@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { addPoint, dutyAt, FULL_SPEED_C, MAX_POINTS, MAX_TEMP, MIN_TEMP, movePoint, PRESETS } from "../lib/curves";
 import { DASH, num, temp, toUnit, unitLabel } from "../lib/format";
 import type { CoolingProfile, CurvePoint, Settings, Snapshot } from "../lib/types";
-import { Button, Overlay, Section, Segmented, Sim } from "./ui";
+import { Button, Overlay, Section, Segmented } from "./ui";
 
 const WIDTH = 640;
 const HEIGHT = 250;
@@ -168,10 +168,7 @@ export function CoolingDialog({
     commit(next);
   };
 
-  const measured = [
-    snapshot.simulated.includes("cpu.tempC") ? null : snapshot.cpu.tempC,
-    snapshot.simulated.includes("gpu.tempC") ? null : snapshot.gpu.tempC,
-  ].filter((t) => t != null);
+  const measured = [snapshot.cpu.tempC, snapshot.gpu.tempC].filter((t) => t != null);
   const marker = measured.length ? Math.max(...measured) : null;
   const point = points[Math.min(selected, points.length - 1)];
 
@@ -193,7 +190,6 @@ export function CoolingDialog({
                 <li key={fan.id} className="flex items-center gap-3 border-b border-dashed border-line py-1.5 last:border-b-0">
                   <span className="min-w-0 flex-1 truncate text-xs text-ink-2">
                     {fan.label}
-                    <Sim show={fan.id === "gpu" && snapshot.simulated.includes("gpu.fanRpm")} />
                   </span>
                   <span className="font-mono text-[13px] tabular-nums">
                     {num(fan.rpm)} <span className="text-[10.5px] text-ink-3">RPM</span>

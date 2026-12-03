@@ -4,7 +4,7 @@ import { GLANCE_METRICS } from "../lib/glance";
 import { api } from "../lib/ipc";
 import { STATUS_COLOR } from "../lib/status";
 import type { Dock, Settings, Snapshot } from "../lib/types";
-import { Dot, Sim } from "./ui";
+import { Dot } from "./ui";
 
 function Value({ id, snapshot, settings }: { id: string; snapshot: Snapshot | null; settings: Settings }) {
   const metric = GLANCE_METRICS[id];
@@ -36,7 +36,6 @@ function Value({ id, snapshot, settings }: { id: string; snapshot: Snapshot | nu
           (reading?.value ?? "–")
         )}
       </span>
-      <Sim show={!!reading?.simulated} />
     </div>
   );
 }

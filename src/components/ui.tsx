@@ -94,38 +94,23 @@ export function StatusChip({ status, labels }: { status: Status; labels?: Partia
   return <Chip status={status}>{labels?.[status] ?? STATUS_TEXT[status]}</Chip>;
 }
 
-export function Sim({ show }: { show: boolean }) {
-  if (!show) return null;
-  return (
-    <span
-      className="ml-1.5 inline-block rounded border border-dashed border-line-strong px-1 align-middle font-mono text-[9px] leading-[13px] text-ink-3"
-      title="Simulated: this sensor is not available on this system"
-    >
-      SIM
-    </span>
-  );
-}
-
 /** A label/value line; `swatch` keys it to a mark in a chart or gauge. */
 export function Readout({
   label,
   value,
   unit,
   swatch,
-  simulated = false,
 }: {
   label: string;
   value: string;
   unit?: string;
   swatch?: string;
-  simulated?: boolean;
 }) {
   return (
     <div className="flex items-center gap-2 border-b border-dashed border-line py-[5px] last:border-b-0">
       {swatch && <span className="size-2 shrink-0 rounded-[2px]" style={{ background: swatch }} />}
       <span className="truncate text-xs text-ink-2">
         {label}
-        <Sim show={simulated} />
       </span>
       <span className="ml-auto min-w-0 truncate pl-2 font-mono text-[13px] tabular-nums">
         {value}
@@ -136,12 +121,11 @@ export function Readout({
 }
 
 /** Compact stat for the strip along the bottom of a well. */
-export function Stat({ label, value, simulated = false }: { label: string; value: string; simulated?: boolean }) {
+export function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <div className="truncate text-[11px] text-ink-3">
         {label}
-        <Sim show={simulated} />
       </div>
       <div className="truncate font-mono text-xs tabular-nums">{value}</div>
     </div>
