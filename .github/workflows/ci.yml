@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-windows:
+    name: Typecheck, Rust checks & tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify version parity across manifests
+        shell: pwsh
+        run: |
+          $pkg = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tauri = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $cargo = ((Get-Content src-tauri/Cargo.toml | Select-String -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value)
+          Write-Host "Versions: package.json=$pkg, tauri.conf.json=$tauri, Cargo.toml=$cargo"
+          if ($pkg -ne $tauri -or $pkg -ne $cargo) {
+            throw "Version mismatch across manifests."
+          }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked Node.js dependencies
+        run: npm ci
+
+      - name: Typecheck and bundle frontend
+        run: npm run build
+
+      - name: Set up Rust stable toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Restore Rust cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+
+      - name: Cargo check
+        working-directory: src-tauri
+        run: cargo check --locked --all-targets
+
+      - name: Cargo clippy
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Cargo test
+        working-directory: src-tauri
+        run: cargo test --locked
+
+  check-website:
+    name: Build & validate Astro website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install locked website dependencies
+        working-directory: website
+        run: npm ci
+
+      - name: Typecheck and build Astro static site
+        working-directory: website
+        run: npm run build
+
+      - name: Verify generated routes and strict CSP compliance
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            "website/dist/index.html"
+            "website/dist/download/index.html"
+            "website/dist/privacy/index.html"
+            "website/dist/code-signing/index.html"
+            "website/dist/404.html"
+            "website/dist/favicon.svg"
+            "website/dist/favicon.ico"
+            "website/dist/apple-touch-icon.png"
+            "website/vercel.json"
+          )
+          for file in "${required[@]}"; do
+            test -s "$file" || { echo "Missing or empty: $file"; exit 1; }
+          done
+          python3 -c 'import json; json.load(open("website/vercel.json"))'
+          if grep -rn 'style="' website/dist/*.html website/dist/*/*.html; then
+            echo "Found inline style attributes that violate website CSP (style-src self)."
+            exit 1
+          fi
+          if grep -rn 'MAINTAINER_EMAIL_REQUIRED' website/dist/; then
+            echo "Found visible placeholder email in built website."
+            exit 1
+          fi
