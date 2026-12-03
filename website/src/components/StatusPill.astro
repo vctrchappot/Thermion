@@ -1,0 +1,18 @@
+---
+interface Props {
+  tone?: "ok" | "cold" | "warm" | "hot" | "neutral";
+  dot?: boolean;
+  glyph?: "full" | "partial" | "none";
+}
+
+const { tone = "neutral", dot = true, glyph } = Astro.props;
+---
+
+<span class:list={["status-pill", `status-pill--${tone}`]}>
+  {glyph ? (
+    <span class:list={["status-pill__glyph", `status-pill__glyph--${glyph}`]} aria-hidden="true"></span>
+  ) : (
+    dot && <span class="status-pill__dot" aria-hidden="true"></span>
+  )}
+  <slot />
+</span>

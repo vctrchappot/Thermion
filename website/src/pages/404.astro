@@ -1,0 +1,26 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Page not found — Thermion"
+  description="The requested page could not be found."
+  currentPath="/404"
+  alwaysShowNavCta={true}
+>
+  <section class="page-header">
+    <div class="container">
+      <p class="eyebrow">
+        Error 404
+      </p>
+      <h1 class="page-header__title">Page not found</h1>
+      <p class="page-header__lead">
+        The requested route does not exist. Return to the Thermion overview or download page.
+      </p>
+      <div class="actions">
+        <a class="btn btn--primary" href="/">Go to overview</a>
+        <a class="btn btn--secondary" href="/download">Download Thermion</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

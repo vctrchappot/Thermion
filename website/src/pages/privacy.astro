@@ -1,0 +1,255 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Toc from "../components/Toc.astro";
+import Callout from "../components/Callout.astro";
+import { SITE } from "../data/site";
+
+const tocItems = [
+  { id: "at-a-glance", label: "At a glance" },
+  { id: "desktop-app", label: "1. Desktop application" },
+  { id: "sensors", label: "1.1 Hardware sensors" },
+  { id: "processes", label: "1.2 Process list" },
+  { id: "network", label: "1.3 Local IP addresses" },
+  { id: "settings", label: "1.4 Local settings" },
+  { id: "exports", label: "1.5 Recordings & exports" },
+  { id: "lhm", label: "1.6 LibreHardwareMonitor" },
+  { id: "installer", label: "1.7 Installer & WebView2" },
+  { id: "updates", label: "1.8 Update mechanism" },
+  { id: "website", label: "2. Project website" },
+  { id: "changes", label: "3. Policy changes" },
+  { id: "contact", label: "4. Contact" },
+] as const;
+---
+
+<BaseLayout
+  title="Privacy Policy — Thermion"
+  description="Privacy policy for the Thermion desktop hardware monitor and its official website. Zero telemetry, zero tracking, and source-verified local data handling."
+  currentPath="/privacy"
+  alwaysShowNavCta={true}
+>
+  <section class="page-header">
+    <div class="container">
+      <p class="eyebrow">
+        <span class="eyebrow__dot" aria-hidden="true"></span>
+        Privacy policy · Source-verified
+      </p>
+      <h1 class="page-header__title">Privacy Policy</h1>
+      <p class="page-header__lead">
+        How the Thermion desktop application and the official Thermion website handle data.
+        The two are documented separately because the desktop app operates entirely locally on your machine.
+      </p>
+      <div class="page-header__meta">
+        <span>Last updated: <strong>{SITE.policyUpdated}</strong></span>
+        <span>
+          Repository copy:{" "}
+          <a class="link-inline" href={SITE.privacyRepoUrl} rel="noopener noreferrer">PRIVACY.md</a>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <div class="container">
+    <div class="doc-layout">
+      <Toc items={tocItems} />
+
+      <article class="prose">
+        <section id="at-a-glance">
+          <Callout title="At a glance" accent={true}>
+            <ul class="glance-summary">
+              <li>Zero analytics, telemetry, or crash reports</li>
+              <li>No remote servers contacted by the desktop app</li>
+              <li>CSV/JSON files written only when you ask</li>
+              <li>Optional LibreHardwareMonitor reads 127.0.0.1 only</li>
+              <li>Process names &amp; local IPs are never persisted or exported</li>
+              <li>Website sets zero cookies and self-hosts all fonts</li>
+            </ul>
+          </Callout>
+        </section>
+
+        <blockquote class="quote-statement">
+          <strong>Desktop application statement:</strong> This program will not transfer any information to
+          other networked systems unless specifically requested by the user or the person installing or operating it.
+        </blockquote>
+
+        <h2 id="desktop-app">
+          1. Thermion Desktop Application
+          <a class="heading-anchor" href="#desktop-app" aria-label="Link to section 1">#</a>
+        </h2>
+        <p>
+          Thermion is an offline-first, open-source hardware monitoring application. It does <strong>not</strong>{" "}
+          collect analytics, usage telemetry, crash reports, advertising identifiers, or personal information, and
+          it does <strong>not</strong> communicate with any server operated by the Thermion maintainer.
+        </p>
+        <p>
+          The application enforces a strict Content Security Policy (<code>default-src 'self'; connect-src ipc: http://ipc.localhost</code>)
+          that blocks external network requests from the user interface, and all UI fonts are bundled inside the
+          application binary.
+        </p>
+
+        <h3 id="sensors">
+          1.1 Hardware sensor readings
+          <a class="heading-anchor" href="#sensors" aria-label="Link to section 1.1">#</a>
+        </h3>
+        <p>
+          Thermion reads local hardware telemetry (CPU load, clocks, power, temperature, throttling state, and
+          hybrid core topology; GPU temperature, hotspot, clocks, VRAM, fan speed, power, and video engine load;
+          RAM and swap usage plus SMBIOS memory speed/type/module count; drive capacity, throughput, temperature,
+          and NVMe wear/health; battery state; and system uptime) through standard local operating system APIs and
+          installed GPU vendor driver libraries (<code>atiadlxx.dll</code> from System32 for AMD, <code>nvml.dll</code>
+          for NVIDIA, Windows PDH counters including the energy meter and firmware thermal zones, storage IOCTLs, SMBIOS firmware tables, and Linux <code>sysfs</code>/<code>hwmon</code>).
+        </p>
+        <p>
+          Sensor readings are held in fixed-size in-memory ring buffers (up to 60 seconds at the chosen polling rate
+          and up to 1 hour at one sample per second, capped at 48 series) and running session min/average/max
+          statistics. All in-memory telemetry is cleared when you quit Thermion.
+        </p>
+
+        <h3 id="processes">
+          1.2 Process information
+          <a class="heading-anchor" href="#processes" aria-label="Link to section 1.2">#</a>
+        </h3>
+        <p>
+          When you explicitly open the <strong>Processes</strong> tab inside an inspect drawer, Thermion enumerates
+          running processes locally via <code>sysinfo</code> (at most once every 2 seconds) to display the top five
+          processes by CPU usage and memory usage (process name, PID, CPU percentage, and memory usage).
+        </p>
+        <p>
+          As soon as you close the Processes tab or hide the window, process enumeration stops and the in-memory
+          process list is immediately discarded. Process names and PIDs are <strong>never</strong> written to
+          settings, history buffers, session recordings, CSV/JSON exports, or any network socket.
+        </p>
+
+        <h3 id="network">
+          1.3 Local IP addresses &amp; network interface telemetry
+          <a class="heading-anchor" href="#network" aria-label="Link to section 1.3">#</a>
+        </h3>
+        <p>
+          Thermion displays the active network interface name, upload/download throughput, and your machine's local
+          outbound IP address (for example, a LAN address such as <code>192.168.x.x</code>). To determine which
+          local interface carries the default route, Thermion binds a local UDP socket and calls{" "}
+          <code>connect("192.0.2.1:9")</code> (an RFC 5737 documentation-only address) roughly every 10 seconds.{" "}
+          <strong>No network packet is sent</strong>; UDP <code>connect()</code> only queries the operating system's
+          local routing table. Local IP addresses and interface names are never stored in history, recordings,
+          exports, or settings.
+        </p>
+
+        <h3 id="settings">
+          1.4 Local application settings
+          <a class="heading-anchor" href="#settings" aria-label="Link to section 1.4">#</a>
+        </h3>
+        <p>
+          Your preferences (theme, temperature and transfer-rate units, polling interval, alert limits and up to
+          16 custom alert rules, glance bar layout/metrics, tray icon source, LibreHardwareMonitor port, and
+          read-only fan curve preview points) are stored locally as JSON in:
+        </p>
+        <ul>
+          <li><strong>Windows:</strong> <code>%APPDATA%\dev.thermion.monitor\settings.json</code></li>
+          <li><strong>Linux:</strong> <code>~/.config/dev.thermion.monitor/settings.json</code></li>
+          <li><strong>macOS:</strong> <code>~/Library/Application Support/dev.thermion.monitor/settings.json</code></li>
+        </ul>
+        <p>
+          Settings remain on your device until you change or delete the file. If you enable <em>Launch at startup</em>,
+          Thermion registers a standard per-user login autostart entry with your operating system (on Windows, under{" "}
+          <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>).
+        </p>
+
+        <h3 id="exports">
+          1.5 Session recordings and CSV / JSON exports
+          <a class="heading-anchor" href="#exports" aria-label="Link to section 1.5">#</a>
+        </h3>
+        <p>
+          Thermion only writes telemetry files to disk when you explicitly start a <strong>Record session</strong>{" "}
+          or choose <strong>Export last hour</strong>. Files are written to:
+        </p>
+        <ul>
+          <li><code>Documents/Thermion/</code> (falling back to the platform application data directory if no Documents folder exists)</li>
+          <li>Filenames: <code>thermion-session-YYYY-MM-DDTHH-MM-SSZ.&#123;csv,json&#125;</code> and <code>thermion-history-YYYY-MM-DDTHH-MM-SSZ.&#123;csv,json&#125;</code></li>
+        </ul>
+        <p>
+          Existing files are never overwritten. Active recordings automatically stop at <strong>200 MB</strong> to
+          prevent uncontrolled disk growth. Exported and recorded files contain <strong>only UTC ISO 8601 timestamps
+          and measured numeric sensor values</strong> — no process names, no IP addresses, no hostnames, and no
+          usernames. You control retention and can delete these files at any
+          time.
+        </p>
+
+        <h3 id="lhm">
+          1.6 LibreHardwareMonitor loopback bridge
+          <a class="heading-anchor" href="#lhm" aria-label="Link to section 1.6">#</a>
+        </h3>
+        <p>
+          On Windows, Thermion can optionally read CPU temperature, CPU package power, and motherboard fan speeds
+          from a locally running instance of{" "}
+          <a class="link-inline" href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor" rel="noopener noreferrer">LibreHardwareMonitor</a>.
+          When enabled (default port <code>8085</code>), Thermion sends plain HTTP/1.0 <code>GET /data.json</code>{" "}
+          requests strictly to the loopback address <code>127.0.0.1</code> (never to remote hosts), with a 4 MiB
+          response cap and a 15-second retry backoff if LibreHardwareMonitor is not running. Setting the port to{" "}
+          <code>0</code> in <em>Settings &rarr; General &rarr; Sensors</em> disables this loopback check completely.
+        </p>
+
+        <h3 id="installer">
+          1.7 Installer, Microsoft Edge WebView2, and OS components
+          <a class="heading-anchor" href="#installer" aria-label="Link to section 1.7">#</a>
+        </h3>
+        <ul>
+          <li><strong>Windows installer (<code>Thermion-Setup.exe</code>):</strong> Built with Tauri's NSIS bundler. If Microsoft Edge WebView2 Runtime is missing on the target machine (Windows 11 includes it by default), the NSIS bootstrapper downloads and installs the WebView2 Runtime directly from Microsoft, governed by the <a class="link-inline" href="https://privacy.microsoft.com/privacystatement" rel="noopener noreferrer">Microsoft Privacy Statement</a>. The portable build (<code>Thermion-Portable.exe</code>) performs no installer download.</li>
+          <li><strong>WebView2 local runtime state:</strong> On Windows, Tauri renders the UI using Microsoft Edge WebView2 Runtime, which stores local profile and cache data in <code>%LOCALAPPDATA%\dev.thermion.monitor\EBWebView</code>. Background servicing of WebView2 is governed by Windows and Microsoft policies, not by Thermion.</li>
+          <li><strong>Third-party open-source dependencies:</strong> All bundled Rust crates and JavaScript packages (Tauri v2, React, <code>sysinfo</code>, <code>serde</code>, <code>nvml-wrapper</code>, <code>libloading</code>, <code>windows-sys</code>, <code>lucide-react</code>, bundled Geist fonts) execute locally with zero telemetry SDKs.</li>
+        </ul>
+
+        <h3 id="updates">
+          1.8 Update mechanism
+          <a class="heading-anchor" href="#updates" aria-label="Link to section 1.8">#</a>
+        </h3>
+        <p>
+          Thermion does <strong>not</strong> include an automatic updater and makes no background network requests
+          to check for new versions. Users check for and download updates manually from the{" "}
+          <a class="link-inline" href="/download">official download page</a> or{" "}
+          <a class="link-inline" href={SITE.releasesUrl} rel="noopener noreferrer">GitHub Releases</a>.
+        </p>
+
+        <h2 id="website">
+          2. Official Thermion Website
+          <a class="heading-anchor" href="#website" aria-label="Link to section 2">#</a>
+        </h2>
+        <p>This website is a static site designed to avoid unnecessary data collection:</p>
+        <ul>
+          <li><strong>No cookies, analytics, or advertising:</strong> This website sets no cookies and uses no analytics services, tracking pixels, fingerprinting, or third-party ad scripts.</li>
+          <li><strong>Self-hosted fonts:</strong> Geist and Geist Mono typefaces are bundled and served directly from this website's own domain; no requests are sent to Google Fonts or external font CDNs.</li>
+          <li><strong>Hosting provider (Vercel):</strong> This website is hosted on Vercel's infrastructure. Standard HTTP request metadata (IP address, timestamp, requested URL, browser user-agent) may be processed by Vercel to deliver pages and protect against abuse under the <a class="link-inline" href="https://vercel.com/legal/privacy-policy" rel="noopener noreferrer">Vercel Privacy Policy</a>.</li>
+          <li><strong>GitHub API &amp; release downloads:</strong> Pages on this site may issue a client-side read request to the public GitHub Releases API (<code>https://api.github.com/repos/vctrchappot/Thermion/releases/latest</code>) to display the latest release version and file sizes. Clicking download or repository links connects directly to GitHub, subject to the <a class="link-inline" href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener noreferrer">GitHub Privacy Statement</a>.</li>
+        </ul>
+
+        <h2 id="changes">
+          3. Changes to This Policy
+          <a class="heading-anchor" href="#changes" aria-label="Link to section 3">#</a>
+        </h2>
+        <p>
+          Changes to this privacy policy are tracked publicly in Git history in{" "}
+          <a class="link-inline" href={SITE.privacyRepoUrl} rel="noopener noreferrer"><code>PRIVACY.md</code></a>{" "}
+          and reflected on this page with an updated date.
+        </p>
+
+        <h2 id="contact">
+          4. Contact
+          <a class="heading-anchor" href="#contact" aria-label="Link to section 4">#</a>
+        </h2>
+        <p>
+          Thermion is maintained by <strong>{SITE.maintainerName}</strong>{" "}
+          (<a class="link-inline" href={SITE.maintainerUrl} rel="noopener noreferrer">{SITE.maintainerHandle}</a>).
+          For questions or privacy inquiries, open an issue on{" "}
+          <a class="link-inline" href={SITE.issuesUrl} rel="noopener noreferrer">GitHub</a>
+          {/* TODO(maintainer): Set SITE.contactEmail in website/src/data/site.ts to display a direct privacy email here. */}
+          {SITE.contactEmail && (
+            <>
+              {" "}or email{" "}
+              <a class="link-inline mono" href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>
+            </>
+          )}.
+        </p>
+      </article>
+    </div>
+  </div>
+</BaseLayout>

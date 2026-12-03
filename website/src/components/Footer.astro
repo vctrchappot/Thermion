@@ -1,0 +1,51 @@
+---
+import LogoMark from "./LogoMark.astro";
+import { SITE } from "../data/site";
+---
+
+<footer class="site-footer">
+  <div class="site-footer__wordmark-band" aria-hidden="true">
+    <div class="site-footer__wordmark">Thermion</div>
+  </div>
+
+  <div class="container">
+    <div class="site-footer__grid">
+      <div>
+        <a class="brand" href="/">
+          <LogoMark size={24} uid="footer" />
+          <span>{SITE.name}</span>
+        </a>
+        <p class="site-footer__desc">
+          Lightweight desktop hardware monitor built with Tauri 2, Rust, and React.
+          Open-source software licensed under the MIT License.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="site-footer__heading">Project</h2>
+        <ul class="site-footer__links">
+          <li><a href="/">Overview</a></li>
+          <li><a href="/download">Download</a></li>
+          <li><a href={SITE.repoUrl} rel="noopener noreferrer">Source code (GitHub)</a></li>
+          <li><a href={SITE.releasesUrl} rel="noopener noreferrer">Releases &amp; checksums</a></li>
+          <li><a href={SITE.licenseUrl} rel="noopener noreferrer">MIT License</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="site-footer__heading">Policies &amp; Security</h2>
+        <ul class="site-footer__links">
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/code-signing">Code signing policy</a></li>
+          <li><a href={SITE.securityUrl} rel="noopener noreferrer">Security policy</a></li>
+          <li><a href={SITE.issuesUrl} rel="noopener noreferrer">Issue tracker</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="site-footer__bottom">
+      <span>Copyright &copy; 2026 {SITE.maintainerName} &middot; MIT License</span>
+      <span>No cookies &middot; No analytics &middot; Self-hosted typography</span>
+    </div>
+  </div>
+</footer>

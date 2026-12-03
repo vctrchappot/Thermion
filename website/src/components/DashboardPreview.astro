@@ -1,0 +1,356 @@
+---
+import StatusPill from "./StatusPill.astro";
+import LogoMark from "./LogoMark.astro";
+
+// Exact 54-tick 270-degree radial gauge geometry matching src/components/TickGauge.tsx
+// Lit ticks map directly along Thermion's thermal ramp: cold -> cool -> warm -> hot
+const TICKS = 54;
+const SWEEP = 270;
+const START = 135;
+const MIN_C = 20;
+const MAX_C = 110;
+
+interface Tick {
+  x1: string;
+  y1: string;
+  x2: string;
+  y2: string;
+  stroke: string;
+}
+
+function buildTicks(celsius: number, limit: number): Tick[] {
+  const tickAt = (c: number) => Math.round(((c - MIN_C) / (MAX_C - MIN_C)) * TICKS);
+  const lit = Math.min(TICKS, Math.max(1, tickAt(celsius)));
+  const limitTick = Math.min(TICKS - 1, Math.max(0, tickAt(limit)));
+
+  return Array.from({ length: TICKS }, (_, i) => {
+    const angle = ((START + (i / (TICKS - 1)) * SWEEP) * Math.PI) / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const x1 = (50 + cos * 39).toFixed(2);
+    const y1 = (50 + sin * 39).toFixed(2);
+    const x2 = (50 + cos * 48).toFixed(2);
+    const y2 = (50 + sin * 48).toFixed(2);
+
+    let stroke = "var(--p-tick)";
+    if (i < lit) {
+      const tempAtTick = MIN_C + (i / (TICKS - 1)) * (MAX_C - MIN_C);
+      stroke =
+        tempAtTick < 54
+          ? "var(--t-cold)"
+          : tempAtTick < 66
+            ? "var(--t-cool)"
+            : tempAtTick < 80
+              ? "var(--t-warm)"
+              : "var(--t-hot)";
+    } else if (i === limitTick) {
+      stroke = "var(--t-hot)";
+    }
+    return { x1, y1, x2, y2, stroke };
+  });
+}
+
+// CPU cool-teal (52 °C), GPU warm load (69 °C core / 79 °C hotspot) to show the thermal ramp honestly
+const cpuTicks = buildTicks(52, 85);
+const gpuTicks = buildTicks(69, 85);
+const threadHeights = [16, 10, 14, 7, 19, 11, 15, 8, 13, 6, 12, 9, 17, 10, 7, 12];
+---
+
+<div class="hero-stage" aria-label="Interactive Thermion desktop application preview">
+  <div class="hero-stage__glow" aria-hidden="true"></div>
+
+  <div class="app-window" data-app-preview data-preview-theme="matte" data-tilt="9">
+    <div class="app-titlebar">
+      <LogoMark size={22} uid="preview" />
+      <span class="app-titlebar__name">Thermion</span>
+      <span class="sim-tag">SIM · sample readings</span>
+      <span class="app-titlebar__spacer"></span>
+
+      <div class="theme-switcher" role="group" aria-label="Preview application theme" data-theme-switcher>
+        <button type="button" class="theme-switcher__btn" data-preview-theme-btn="matte" aria-pressed="true">
+          <span class="theme-swatch theme-swatch--matte" aria-hidden="true"></span>
+          Matte
+        </button>
+        <button type="button" class="theme-switcher__btn" data-preview-theme-btn="oled" aria-pressed="false">
+          <span class="theme-swatch theme-swatch--oled" aria-hidden="true"></span>
+          OLED
+        </button>
+        <button type="button" class="theme-switcher__btn" data-preview-theme-btn="light" aria-pressed="false">
+          <span class="theme-swatch theme-swatch--light" aria-hidden="true"></span>
+          Light
+        </button>
+      </div>
+
+      <span class="app-titlebar__kbd">Ctrl K</span>
+      <span class="app-titlebar__win" aria-hidden="true">– &times;</span>
+    </div>
+
+    <div class="app-bento">
+      <!-- CPU Panel (cool zone: 52 °C) -->
+      <div class="t-panel t-panel--6">
+        <div class="t-panel__head">
+          <span class="t-panel__icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8" />
+              <path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <div class="t-panel__titles">
+            <div class="t-panel__title">CPU</div>
+            <div class="t-panel__meta">AMD Ryzen 7 7800X3D</div>
+          </div>
+          <StatusPill tone="cold">Cool</StatusPill>
+        </div>
+
+        <div class="t-well">
+          <div class="t-dial-row">
+            <div class="t-gauge" role="img" aria-label="CPU package temperature 52 degrees Celsius">
+              <svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">
+                {cpuTicks.map((t) => (
+                  <line x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke-width="1.8" stroke-linecap="round" stroke={t.stroke} />
+                ))}
+              </svg>
+              <div class="t-gauge__center">
+                <span class="t-gauge__val t-gauge__val--cold" data-sim-metric="cpuTemp">52</span>
+                <span class="t-gauge__cap">°C pkg</span>
+              </div>
+            </div>
+
+            <div class="t-readouts">
+              <div class="t-readout">
+                <span class="t-readout__k">Load</span>
+                <span class="t-readout__v"><span data-sim-metric="cpuLoad">24</span><span class="t-readout__u">%</span></span>
+              </div>
+              <div class="t-readout">
+                <span class="t-readout__k">Clock</span>
+                <span class="t-readout__v"><span data-sim-metric="cpuClock">4.65</span> <span class="t-readout__u">GHz</span></span>
+              </div>
+              <div class="t-readout">
+                <span class="t-readout__k">Power</span>
+                <span class="t-readout__v"><span data-sim-metric="cpuPower">51</span> <span class="t-readout__u">W</span></span>
+              </div>
+              <div class="t-readout">
+                <span class="t-readout__k">Limit</span>
+                <span class="t-readout__v">85 <span class="t-readout__u">°C</span></span>
+              </div>
+            </div>
+          </div>
+
+          <svg class="t-spark" viewBox="0 0 420 56" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="14" x2="420" y2="14" stroke="var(--p-line)" stroke-dasharray="2 4" />
+            <line x1="0" y1="36" x2="420" y2="36" stroke="var(--p-line)" stroke-dasharray="2 4" />
+            <line x1="0" y1="8" x2="420" y2="8" stroke="var(--t-hot)" stroke-opacity="0.45" stroke-dasharray="4 4" />
+            <path d="M0 36 L35 34 L70 37 L105 31 L140 28 L175 30 L210 24 L245 27 L280 26 L315 22 L350 25 L385 23 L420 24 L420 56 L0 56 Z" fill="var(--t-cold)" fill-opacity="0.12" />
+            <path d="M0 36 L35 34 L70 37 L105 31 L140 28 L175 30 L210 24 L245 27 L280 26 L315 22 L350 25 L385 23 L420 24" fill="none" stroke="var(--t-cold)" stroke-width="1.8" />
+          </svg>
+
+          <div>
+            <div class="t-sublabel"><span>PER THREAD</span><span>16 LOGICAL</span></div>
+            <svg viewBox="0 0 320 26" width="100%" height="26" preserveAspectRatio="none" aria-hidden="true">
+              <g fill="var(--p-tick)">
+                {threadHeights.map((_, i) => (
+                  <rect x={i * 20} y="0" width="16" height="26" rx="1.5" />
+                ))}
+              </g>
+              <g fill="var(--p-ink-2)">
+                {threadHeights.map((h, i) => (
+                  <rect x={i * 20} y={26 - h} width="16" height={h} rx="1" />
+                ))}
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- GPU Panel (warm active load: 69 °C core / 79 °C hotspot) -->
+      <div class="t-panel t-panel--6">
+        <div class="t-panel__head">
+          <span class="t-panel__icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8" />
+              <circle cx="9.5" cy="12" r="2.5" stroke="currentColor" stroke-width="1.8" />
+              <path d="M15 10h3m-3 4h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <div class="t-panel__titles">
+            <div class="t-panel__title">GPU</div>
+            <div class="t-panel__meta">AMD Radeon RX 7800 XT</div>
+          </div>
+          <StatusPill tone="warm">Warm</StatusPill>
+        </div>
+
+        <div class="t-well">
+          <div class="t-dial-row">
+            <div class="t-gauge" role="img" aria-label="GPU core temperature 69 degrees Celsius">
+              <svg viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">
+                {gpuTicks.map((t) => (
+                  <line x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke-width="1.8" stroke-linecap="round" stroke={t.stroke} />
+                ))}
+              </svg>
+              <div class="t-gauge__center">
+                <span class="t-gauge__val t-gauge__val--warm" data-sim-metric="gpuTemp">69</span>
+                <span class="t-gauge__cap">°C core</span>
+              </div>
+            </div>
+
+            <div class="t-readouts">
+              <div class="t-readout">
+                <span class="t-readout__k">Hotspot</span>
+                <span class="t-readout__v t-readout__v--warm"><span data-sim-metric="gpuHotspot">79</span> <span class="t-readout__u">°C</span></span>
+              </div>
+              <div class="t-readout">
+                <span class="t-readout__k">Load</span>
+                <span class="t-readout__v"><span data-sim-metric="gpuLoad">74</span><span class="t-readout__u">%</span></span>
+              </div>
+              <div class="t-readout">
+                <span class="t-readout__k">Fan</span>
+                <span class="t-readout__v"><span data-sim-metric="gpuFan">1680</span> <span class="t-readout__u">RPM</span></span>
+              </div>
+              <div class="t-readout">
+                <span class="t-readout__k">Power</span>
+                <span class="t-readout__v"><span data-sim-metric="gpuPower">194</span> <span class="t-readout__u">W</span></span>
+              </div>
+            </div>
+          </div>
+
+          <svg class="t-spark" viewBox="0 0 420 56" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="14" x2="420" y2="14" stroke="var(--p-line)" stroke-dasharray="2 4" />
+            <line x1="0" y1="36" x2="420" y2="36" stroke="var(--p-line)" stroke-dasharray="2 4" />
+            <line x1="0" y1="8" x2="420" y2="8" stroke="var(--t-hot)" stroke-opacity="0.45" stroke-dasharray="4 4" />
+            <path d="M0 32 L42 30 L84 26 L126 24 L168 25 L210 21 L252 19 L294 22 L336 18 L378 17 L420 19 L420 56 L0 56 Z" fill="var(--t-warm)" fill-opacity="0.14" />
+            <path d="M0 32 L42 30 L84 26 L126 24 L168 25 L210 21 L252 19 L294 22 L336 18 L378 17 L420 19" fill="none" stroke="var(--t-warm)" stroke-width="1.8" />
+          </svg>
+
+          <div>
+            <div class="t-sublabel"><span>VRAM</span><span>9.4 / 16.0 GB</span></div>
+            <svg viewBox="0 0 320 20" width="100%" height="20" preserveAspectRatio="none" aria-hidden="true">
+              <line x1="0" y1="10" x2="320" y2="10" stroke="var(--p-tick)" stroke-width="16" stroke-dasharray="2 3" />
+              <line x1="0" y1="10" x2="188" y2="10" stroke="var(--p-ink-2)" stroke-width="16" stroke-dasharray="2 3" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Memory Panel (hidden by default on mobile <= 720px until expanded) -->
+      <div class="t-panel t-panel--4 t-panel--mobile-secondary">
+        <div class="t-panel__head">
+          <span class="t-panel__icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="8" width="18" height="8" rx="1.5" stroke="currentColor" stroke-width="1.8" />
+              <path d="M7 16v3m5-3v3m5-3v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <div class="t-panel__titles">
+            <div class="t-panel__title">Memory</div>
+            <div class="t-panel__meta">32.0 GB DDR5 6000 MT/s</div>
+          </div>
+          <StatusPill tone="ok">Normal</StatusPill>
+        </div>
+        <div class="t-well">
+          <div class="t-sublabel">
+            <span><strong data-sim-metric="ramUsed">14.8</strong> GB used</span>
+            <span><span data-sim-metric="ramPct">46</span>%</span>
+          </div>
+          <svg viewBox="0 0 240 12" width="100%" height="12" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="6" x2="240" y2="6" stroke="var(--p-tick)" stroke-width="10" stroke-dasharray="2 3" />
+            <line x1="0" y1="6" x2="110" y2="6" stroke="var(--p-ok)" stroke-width="10" stroke-dasharray="2 3" />
+          </svg>
+          <svg class="t-spark" viewBox="0 0 240 48" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="16" x2="240" y2="16" stroke="var(--p-line)" stroke-dasharray="2 4" />
+            <line x1="0" y1="34" x2="240" y2="34" stroke="var(--p-line)" stroke-dasharray="2 4" />
+            <path d="M0 30 L40 29 L80 28 L120 27 L160 28 L200 26 L240 27 L240 48 L0 48 Z" fill="var(--p-ok)" fill-opacity="0.1" />
+            <path d="M0 30 L40 29 L80 28 L120 27 L160 28 L200 26 L240 27" fill="none" stroke="var(--p-ok)" stroke-width="1.5" />
+          </svg>
+          <div class="t-readouts">
+            <div class="t-readout"><span class="t-readout__k">Available</span><span class="t-readout__v">17.2 <span class="t-readout__u">GB</span></span></div>
+            <div class="t-readout"><span class="t-readout__k">Swap</span><span class="t-readout__v">0.8 / 8.0 <span class="t-readout__u">GB</span></span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Storage Panel (hidden by default on mobile <= 720px until expanded) -->
+      <div class="t-panel t-panel--5 t-panel--mobile-secondary">
+        <div class="t-panel__head">
+          <span class="t-panel__icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.8" />
+              <path d="M3 14h18" stroke="currentColor" stroke-width="1.8" />
+            </svg>
+          </span>
+          <div class="t-panel__titles">
+            <div class="t-panel__title">Storage</div>
+            <div class="t-panel__meta">2 NVMe drives</div>
+          </div>
+          <StatusPill tone="cold">41 °C</StatusPill>
+        </div>
+        <div class="t-well">
+          <ul class="t-drives">
+            <li class="t-drive">
+              <div>
+                <div class="t-drive__name">Samsung 990 PRO 2 TB</div>
+                <div class="t-drive__sub">1.1 TB free · 98% health</div>
+              </div>
+              <StatusPill tone="neutral" dot={false}>39 °C</StatusPill>
+            </li>
+            <li class="t-drive">
+              <div>
+                <div class="t-drive__name">WD_BLACK SN850X 1 TB</div>
+                <div class="t-drive__sub">482 GB free · 100% health</div>
+              </div>
+              <StatusPill tone="neutral" dot={false}>41 °C</StatusPill>
+            </li>
+          </ul>
+          <div class="t-stats-row">
+            <div><div class="t-stat__k">READ</div><div class="t-stat__v" data-sim-metric="diskRead">14.2 MB/s</div></div>
+            <div><div class="t-stat__k">WRITE</div><div class="t-stat__v" data-sim-metric="diskWrite">4.8 MB/s</div></div>
+            <div><div class="t-stat__k">HOTTEST</div><div class="t-stat__v">41 °C</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Network Panel (hidden by default on mobile <= 720px until expanded) -->
+      <div class="t-panel t-panel--3 t-panel--mobile-secondary">
+        <div class="t-panel__head">
+          <span class="t-panel__icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8" />
+            </svg>
+          </span>
+          <div class="t-panel__titles">
+            <div class="t-panel__title">Network</div>
+            <div class="t-panel__meta">Ethernet</div>
+          </div>
+        </div>
+        <div class="t-well">
+          <div class="t-sublabel"><span><strong data-sim-metric="netDown">12.4 MB/s</strong></span><span>DOWN</span></div>
+          <svg class="t-spark" viewBox="0 0 180 48" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="16" x2="180" y2="16" stroke="var(--p-line)" stroke-dasharray="2 4" />
+            <line x1="0" y1="34" x2="180" y2="34" stroke="var(--p-line)" stroke-dasharray="2 4" />
+            <path d="M0 36 L30 33 L60 22 L90 29 L120 19 L150 26 L180 24" fill="none" stroke="var(--p-ink-2)" stroke-width="1.6" />
+          </svg>
+          <div class="t-readouts">
+            <div class="t-readout"><span class="t-readout__k">Upload</span><span class="t-readout__v" data-sim-metric="netUp">1.6 MB/s</span></div>
+            <div class="t-readout"><span class="t-readout__k">Local IP</span><span class="t-readout__v">192.168.1.42</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mobile-expand-bar">
+      <button
+        type="button"
+        class="mobile-expand-btn"
+        data-mobile-expand
+        aria-expanded="false"
+      >
+        View full dashboard
+      </button>
+    </div>
+
+    <div class="app-statusbar">
+      <span>SIM · sample readings shown · Up 6 h 14 m</span>
+      <span>AMD ADL · LibreHardwareMonitor · Performance counters</span>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,305 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import DashboardPreview from "../components/DashboardPreview.astro";
+import GlanceBackdrop from "../components/GlanceBackdrop.astro";
+import FeatureWalkthrough from "../components/FeatureWalkthrough.astro";
+import StatusPill from "../components/StatusPill.astro";
+import StatusGlyph from "../components/StatusGlyph.astro";
+import SpecTable from "../components/SpecTable.astro";
+import SigningStatus from "../components/SigningStatus.astro";
+import {
+  ARTIFACTS,
+  BIG_NUMBERS,
+  FOOTPRINT_BARS,
+  HARDWARE_MATRIX,
+  HERO_SPECS,
+  REQUIREMENTS_SPECS,
+  SITE,
+} from "../data/site";
+
+const setup = ARTIFACTS[0];
+const portable = ARTIFACTS[1];
+const zeroRows = BIG_NUMBERS.slice(1);
+---
+
+<BaseLayout
+  title="Thermion — Lightweight desktop hardware monitor"
+  description="A lightweight, open-source desktop hardware monitor for Windows built with Tauri 2, Rust, and React. ~11 MB in the tray, no admin rights, no kernel drivers, and zero telemetry."
+  currentPath="/"
+>
+  <!-- 1. Signature Hero -->
+  <section class="hero">
+    <div class="hero__atmosphere" aria-hidden="true">
+      <div class="hero__grid"></div>
+      <div class="hero__grain"></div>
+    </div>
+
+    <div class="container">
+      <div class="hero__center" data-hero-sentinel>
+        <p class="eyebrow">
+          <span class="eyebrow__dot" aria-hidden="true"></span>
+          <span>Open-source Windows monitor · <span class="eyebrow__accent" data-release-version>{SITE.release.version}</span> · MIT</span>
+        </p>
+
+        <h1 class="hero__title">Hardware telemetry,<br />quiet by design.</h1>
+
+        <p class="hero__lead">
+          Open-source Windows hardware monitor built with Tauri 2 and Rust.
+          Live CPU, GPU, memory, NVMe, and network diagnostics at ~11 MB tray RAM.
+        </p>
+
+        <div class="hero__cta-row">
+          <a class="btn btn--primary" href={setup.url}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 2.5v7.5m0 0 3-3m-3 3-3-3M2.5 12.5h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Download for Windows</span>
+            <span class="btn__meta">· <span data-release-version>{SITE.release.version}</span> · <span data-setup-size>{setup.size}</span></span>
+          </a>
+
+          <a class="btn btn--secondary" href={portable.url}>
+            <span>Portable .exe</span>
+            <span class="btn__meta" data-portable-size>{portable.size}</span>
+          </a>
+
+          <a class="link-inline hero__checksum-link" href="/download#checksums">
+            SHA-256 &amp; releases &rarr;
+          </a>
+        </div>
+
+        <div class="spec-strip" aria-label="Key specifications">
+          {HERO_SPECS.map((spec) => (
+            <div class="spec-chip">
+              <span class="spec-chip__k">{spec.label}</span>
+              <span class="spec-chip__v">{spec.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <div class="container container--wide">
+      <DashboardPreview />
+    </div>
+  </section>
+
+  <!-- 2. Recomposed Big-Number Band (12-col aligned to standard 1240px container) -->
+  <section class="band--numbers" aria-label="Measured footprint and zero-bloat architecture">
+    <div class="container">
+      <div class="numbers-grid">
+        <div class="numbers-hero" data-reveal="1">
+          <div class="numbers-hero__figure">
+            <span
+              class="numbers-hero__num"
+              data-count-to="11"
+              data-count-prefix="~"
+              data-count-suffix=""
+            >
+              ~11
+            </span>
+            <span class="numbers-hero__unit">MB</span>
+          </div>
+          <p class="numbers-hero__caption">Tray RAM (window closed)</p>
+          <p class="numbers-hero__sub">WebView2 released on close</p>
+        </div>
+
+        <div class="numbers-stack" data-reveal="2">
+          {zeroRows.map((row) => (
+            <div class="numbers-row">
+              <span class="numbers-row__num">{row.staticText}</span>
+              <div>
+                <div class="numbers-row__label">{row.label}</div>
+                <div class="numbers-row__sub">{row.sub}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <!-- 3. Full-Width Glance Bar Desktop Scene -->
+  <section class="band--glance">
+    <div class="container">
+      <GlanceBackdrop />
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <!-- 4. Sticky Accordion Scrollytelling Capabilities -->
+  <section class="band--capabilities" id="features">
+    <div class="container">
+      <FeatureWalkthrough />
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <!-- 5. Supported Hardware Matrix (Sticky Legend + Header) -->
+  <section class="band--hardware" id="hardware">
+    <div class="container" data-reveal>
+      <div class="matrix-head">
+        <div>
+          <h2 class="section-title">Supported hardware</h2>
+          <p class="section-lead">
+            Standard user-mode OS and vendor driver APIs only — zero ring-0 drivers.
+          </p>
+        </div>
+      </div>
+
+      <div class="matrix-sticky-bar">
+        <span class="mono">SENSOR MATRIX · WINDOWS PRIMARY</span>
+        <div class="matrix-legend" aria-label="Support legend">
+          <StatusPill tone="ok" glyph="full">Full</StatusPill>
+          <StatusPill tone="warm" glyph="partial">Partial / Optional</StatusPill>
+          <StatusPill tone="neutral" glyph="none">Not exposed</StatusPill>
+        </div>
+      </div>
+
+      <div class="matrix-wrap">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th scope="col">Metric</th>
+              <th scope="col" class="is-primary">
+                Windows
+                <span class="matrix-col-sub matrix-col-sub--primary">Prebuilt x64</span>
+              </th>
+              <th scope="col">
+                Linux
+                <span class="matrix-col-sub">Build from source</span>
+              </th>
+              <th scope="col">
+                macOS
+                <span class="matrix-col-sub">Build from source</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {HARDWARE_MATRIX.map((row) => (
+              <tr>
+                <td class="matrix-metric">{row.metric}</td>
+                <td class="is-primary" data-os="Windows">
+                  <StatusGlyph level={row.windows.level} summary={row.windows.summary} detail={row.windows.detail} />
+                </td>
+                <td data-os="Linux (source)">
+                  <StatusGlyph level={row.linux.level} summary={row.linux.summary} detail={row.linux.detail} />
+                </td>
+                <td data-os="macOS (source)">
+                  <StatusGlyph level={row.macos.level} summary={row.macos.summary} detail={row.macos.detail} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p class="matrix-footnote">
+        Verified on a Windows 11 desktop with an AMD CPU and GPU. Linux sysfs readers are unit-tested against
+        fixtures; NVIDIA NVML, batteries, macOS, and a live LibreHardwareMonitor bridge are implemented from
+        public APIs and not yet verified on physical hardware. RAM timings and FPS are omitted because both
+        require kernel drivers or administrator tracing.
+      </p>
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <!-- 6. Requirements & Footprint (Single-Line Shared H2 + 10px Thermal Bars) -->
+  <section class="band--requirements" id="requirements">
+    <div class="container" data-reveal>
+      <div class="req-header">
+        <h2 class="section-title section-title--compact">Requirements &amp; footprint</h2>
+        <p class="section-lead">
+          Standard Windows account, fixed-size memory rings, and measured private working set across Thermion and WebView2.
+        </p>
+      </div>
+
+      <div class="datasheet-grid">
+        <div>
+          <h3 class="datasheet-subhead">System requirements</h3>
+          <p class="datasheet-caption">
+            No elevated background service or kernel driver required.
+          </p>
+          <SpecTable rows={REQUIREMENTS_SPECS} />
+        </div>
+
+        <div>
+          <h3 class="datasheet-subhead">Measured footprint</h3>
+          <p class="datasheet-caption">
+            Closing the main window destroys the WebView rather than hiding it.
+          </p>
+
+          <div class="footprint-list">
+            {FOOTPRINT_BARS.map((bar) => (
+              <div class:list={["footprint-item", bar.hero && "footprint-item--hero"]}>
+                <div class="footprint-item__top">
+                  <span class="footprint-item__name">{bar.state}</span>
+                  <span class="footprint-item__nums">
+                    <strong>{bar.ramLabel}</strong> · {bar.cpuLabel}
+                  </span>
+                </div>
+                <div class="footprint-track" role="img" aria-label={`${bar.state}: ${bar.ramLabel}, ${bar.cpuLabel}`}>
+                  <div class:list={["footprint-fill", bar.ramClass, `footprint-fill--${bar.tone}`]}></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <!-- 7. Trust Band + Canonical SigningStatus -->
+  <section class="band--trust" id="trust">
+    <div class="container">
+      <div class="trust-grid">
+        <article class="trust-pillar" data-reveal="1">
+          <svg class="trust-pillar__icon" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <rect x="6" y="10" width="28" height="20" rx="3" stroke="currentColor" stroke-width="1.6" />
+            <path d="M14 20h12M20 15v10" stroke="var(--t-cold)" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M14 34h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <h2 class="trust-pillar__title">Local-only</h2>
+          <p class="trust-pillar__body">
+            Zero analytics, zero crash reporters, zero update checks. The WebView CSP blocks remote hosts;
+            only an optional loopback read touches <code class="mono">127.0.0.1</code> for LibreHardwareMonitor.
+          </p>
+          <a class="link-inline trust-pillar__link" href="/privacy">Privacy policy &rarr;</a>
+        </article>
+
+        <article class="trust-pillar" data-reveal="2">
+          <svg class="trust-pillar__icon" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M15 14 9 20l6 6M25 14l6 6-6 6M22 11l-4 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <h2 class="trust-pillar__title">Open source</h2>
+          <p class="trust-pillar__body">
+            Published under the MIT License with locked Rust and npm dependencies, unit tests, and zero
+            proprietary modules or commercial dual-licensing.
+          </p>
+          <a class="link-inline trust-pillar__link" href={SITE.repoUrl} rel="noopener noreferrer">Inspect repository &rarr;</a>
+        </article>
+
+        <article class="trust-pillar" data-reveal="3">
+          <svg class="trust-pillar__icon" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <path d="M20 6 9 11v9c0 7.2 4.7 12.6 11 14 6.3-1.4 11-6.8 11-14v-9L20 6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="m15 20 3.4 3.4L25 16.8" stroke="var(--t-cold)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <h2 class="trust-pillar__title">Verifiable</h2>
+          <p class="trust-pillar__body">
+            Every release publishes <code class="mono">SHA256SUMS.txt</code> alongside reproducible GitHub
+            Actions workflows built for SignPath Foundation open-source code signing.
+          </p>
+          <a class="link-inline trust-pillar__link" href="/code-signing">Code signing policy &rarr;</a>
+        </article>
+      </div>
+
+      <SigningStatus />
+    </div>
+  </section>
+</BaseLayout>

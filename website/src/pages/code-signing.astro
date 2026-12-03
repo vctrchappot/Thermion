@@ -1,0 +1,233 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Toc from "../components/Toc.astro";
+import Callout from "../components/Callout.astro";
+import SigningStatus from "../components/SigningStatus.astro";
+import CodeBlock from "../components/CodeBlock.astro";
+import Stepper from "../components/Stepper.astro";
+import { SITE } from "../data/site";
+
+const tocItems = [
+  { id: "at-a-glance", label: "At a glance" },
+  { id: "attribution", label: "SignPath attribution" },
+  { id: "roles", label: "Team roles" },
+  { id: "mfa", label: "Multi-factor auth" },
+  { id: "provenance", label: "Build provenance" },
+  { id: "procedure", label: "Approval procedure" },
+  { id: "verify", label: "Verify signatures" },
+  { id: "privacy", label: "Privacy policy" },
+  { id: "security", label: "Security & reporting" },
+] as const;
+
+const releaseSteps = [
+  {
+    title: "Tag verified release commit",
+    body: "Bump versions consistently across <code>package.json</code>, <code>src-tauri/Cargo.toml</code>, and <code>src-tauri/tauri.conf.json</code> and push tag <code>vX.Y.Z</code> on the protected default branch.",
+  },
+  {
+    title: "Automated CI check & compilation",
+    body: "GitHub Actions runs on <code>windows-latest</code> with locked dependencies, executes TypeScript, Vite, <code>cargo clippy</code>, and <code>cargo test</code>, strips runner home paths, and compiles <code>thermion.exe</code>.",
+  },
+  {
+    title: "Sign application binary (manual approval)",
+    body: "The workflow submits <code>thermion.exe</code> to SignPath via the official GitHub Actions connector and pauses for explicit manual approval by a designated Approver.",
+  },
+  {
+    title: "Package signed binary & sign NSIS installer",
+    body: "The verified signed <code>thermion.exe</code> is bundled into <code>Thermion-Setup.exe</code> without recompiling Rust, submitted to SignPath, and again manually approved.",
+  },
+  {
+    title: "Verify Authenticode, hash & publish",
+    body: "The workflow verifies valid timestamped Authenticode signatures on both executables, computes <code>SHA256SUMS.txt</code> after signing, and publishes to GitHub Releases.",
+  },
+];
+
+const verifyCmd = `Get-AuthenticodeSignature .\\Thermion-Setup.exe |
+  Format-List Status, SignerCertificate, TimeStamperCertificate`;
+---
+
+<BaseLayout
+  title="Code Signing Policy — Thermion"
+  description="Code signing policy for Thermion: signing status, SignPath Foundation attribution, team roles, MFA requirements, build provenance, and release approval."
+  currentPath="/code-signing"
+  alwaysShowNavCta={true}
+>
+  <section class="page-header">
+    <div class="container">
+      <p class="eyebrow">
+        <span class="eyebrow__dot" aria-hidden="true"></span>
+        Release integrity · SignPath Foundation policy
+      </p>
+      <h1 class="page-header__title">Code signing policy</h1>
+      <p class="page-header__lead">
+        How Thermion builds, reviews, approves, and signs official release binaries in accordance with
+        SignPath Foundation requirements for open-source projects.
+      </p>
+      <div class="page-header__meta">
+        <span>Last updated: <strong>{SITE.policyUpdated}</strong></span>
+        <span>
+          Repository copy:{" "}
+          <a class="link-inline" href={SITE.signingRepoUrl} rel="noopener noreferrer">CODE_SIGNING.md</a>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <div class="container">
+    <div class="doc-layout">
+      <Toc items={tocItems} />
+
+      <article class="prose">
+        <section id="at-a-glance">
+          <SigningStatus showPolicyLink={false} />
+
+          <Callout title="At a glance" accent={true}>
+            <ul class="glance-summary">
+              <li>Status: pending SignPath approval (releases unsigned)</li>
+              <li>Automated GitHub Actions builds from public source</li>
+              <li>Manual approval required for every signed release</li>
+              <li>MFA required for both GitHub and SignPath accounts</li>
+              <li>Only Thermion's own binaries are signed</li>
+              <li>No silent fallback to unsigned in signed workflow</li>
+            </ul>
+          </Callout>
+        </section>
+
+        <h2 id="attribution">
+          Code signing attribution (upon activation)
+          <a class="heading-anchor" href="#attribution" aria-label="Link to attribution section">#</a>
+        </h2>
+        <p>
+          Once Thermion is accepted into the{" "}
+          <a class="link-inline" href="https://signpath.org/" rel="noopener noreferrer">SignPath Foundation</a>{" "}
+          free open-source code signing program and automated signing is active for official releases, signed
+          Windows binaries will display <strong>SignPath Foundation</strong> as the verified publisher under the
+          following attribution:
+        </p>
+        <blockquote class="quote-statement">
+          Free code signing provided by <a class="link-inline" href="https://signpath.io/" rel="noopener noreferrer">SignPath.io</a>,
+          certificate by <a class="link-inline" href="https://signpath.org/" rel="noopener noreferrer">SignPath Foundation</a>
+        </blockquote>
+        <p>
+          <em>This attribution applies exclusively to releases built and signed after SignPath Foundation approval
+          and pipeline integration are complete. Earlier releases (including <code>v0.2.0</code>) are unsigned.</em>
+        </p>
+
+        <h2 id="roles">
+          Team roles
+          <a class="heading-anchor" href="#roles" aria-label="Link to team roles section">#</a>
+        </h2>
+        <p>
+          Thermion is maintained as a solo open-source project with explicit accountability for every SignPath
+          Foundation role:
+        </p>
+
+        <dl class="role-list">
+          <div class="role-list__row">
+            <dt>Committers &amp; authors</dt>
+            <dd>
+              <a class="link-inline" href={SITE.maintainerUrl} rel="noopener noreferrer">{SITE.maintainerName} ({SITE.maintainerHandle})</a>{" "}
+              — repository owner trusted to commit directly to source control.
+            </dd>
+          </div>
+          <div class="role-list__row">
+            <dt>Code reviewers</dt>
+            <dd>
+              <a class="link-inline" href={SITE.maintainerUrl} rel="noopener noreferrer">{SITE.maintainerName} ({SITE.maintainerHandle})</a>{" "}
+              — every external pull request requires explicit review and approval before merge, with heightened
+              scrutiny on <code>scripts/</code>, lockfiles, <code>src-tauri/tauri.conf.json</code>, and{" "}
+              <code>.github/workflows/</code>.
+            </dd>
+          </div>
+          <div class="role-list__row">
+            <dt>Release approvers</dt>
+            <dd>
+              <a class="link-inline" href={SITE.maintainerUrl} rel="noopener noreferrer">{SITE.maintainerName} ({SITE.maintainerHandle})</a>{" "}
+              — every production signing request requires explicit manual approval in SignPath before a release
+              certificate is applied.
+            </dd>
+          </div>
+        </dl>
+
+        <p>
+          If additional maintainers join the project in the future, this policy and repository permission groups
+          will be updated prior to granting commit, review, or approval rights.
+        </p>
+
+        <h2 id="mfa">
+          Multi-factor authentication (MFA)
+          <a class="heading-anchor" href="#mfa" aria-label="Link to MFA section">#</a>
+        </h2>
+        <p>
+          All project members with commit, review, release, or signing access must protect both their GitHub
+          account and their SignPath account with multi-factor authentication (MFA).
+        </p>
+
+        <h2 id="provenance">
+          Source code provenance &amp; trusted builds
+          <a class="heading-anchor" href="#provenance" aria-label="Link to build provenance section">#</a>
+        </h2>
+        <p>
+          Thermion only signs binaries compiled directly from its public repository ({" "}
+          <a class="link-inline" href={SITE.repoUrl} rel="noopener noreferrer">github.com/vctrchappot/Thermion</a>)
+          from an immutable release tag using GitHub-hosted Windows runners:
+        </p>
+        <ul>
+          <li>Dependencies are installed strictly from committed lockfiles (<code>package-lock.json</code> and <code>src-tauri/Cargo.lock</code>).</li>
+          <li>Type checking (<code>tsc --noEmit</code>), frontend bundling, <code>cargo clippy</code>, and unit tests (<code>cargo test</code>) must pass before packaging.</li>
+          <li>Only Thermion's own compiled executables (<code>thermion.exe</code> / <code>Thermion-Portable.exe</code>) and NSIS installer (<code>Thermion-Setup.exe</code>) are submitted for signing. Upstream third-party binaries or DLLs are never signed with Thermion's policy.</li>
+          <li>Signed binaries enforce Windows PE metadata restrictions (<code>ProductName = Thermion</code> and matching <code>ProductVersion</code>).</li>
+          <li>The signed release workflow never silently falls back to publishing unsigned binaries; unsigned releases use a separate workflow clearly labeled unsigned.</li>
+        </ul>
+
+        <h2 id="procedure">
+          Release approval procedure
+          <a class="heading-anchor" href="#procedure" aria-label="Link to release approval procedure">#</a>
+        </h2>
+        <Stepper steps={releaseSteps} />
+
+        <h2 id="verify">
+          Verify signatures locally
+          <a class="heading-anchor" href="#verify" aria-label="Link to signature verification section">#</a>
+        </h2>
+        <p>
+          Once signed releases are active, verify the Authenticode signature and RFC 3161 timestamp on Windows
+          PowerShell:
+        </p>
+        <CodeBlock code={verifyCmd} label="PowerShell · Authenticode" />
+
+        <h2 id="privacy">
+          Privacy policy
+          <a class="heading-anchor" href="#privacy" aria-label="Link to privacy section">#</a>
+        </h2>
+        <p>
+          This program will not transfer any information to other networked systems unless specifically requested
+          by the user or the person installing or operating it.
+        </p>
+        <p>
+          Full desktop application and website privacy disclosures are published in the{" "}
+          <a class="link-inline" href="/privacy">Thermion Privacy Policy</a>.
+        </p>
+
+        <h2 id="security">
+          Security &amp; vulnerability reporting
+          <a class="heading-anchor" href="#security" aria-label="Link to security reporting section">#</a>
+        </h2>
+        <p>
+          Security vulnerabilities, supply-chain concerns, or unexpected binary behavior should be reported
+          privately following our{" "}
+          <a class="link-inline" href={SITE.securityUrl} rel="noopener noreferrer">Security Policy (<code>SECURITY.md</code>)</a>.
+        </p>
+        <p>
+          If you believe a binary signed with a SignPath Foundation certificate violates the{" "}
+          <a class="link-inline" href="https://signpath.org/terms.html" rel="noopener noreferrer">SignPath Foundation Code of Conduct</a>{" "}
+          (for example, suspected malware or unauthorized tampering), you may also report it directly to{" "}
+          <code>support@signpath.io</code>. The Thermion maintainer commits to cooperating promptly with any
+          verification, investigation, or root-cause analysis.
+        </p>
+      </article>
+    </div>
+  </div>
+</BaseLayout>

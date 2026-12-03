@@ -1,0 +1,27 @@
+---
+import StatusPill from "./StatusPill.astro";
+import type { SupportLevel } from "../data/site";
+
+interface Props {
+  level: SupportLevel;
+  summary: string;
+  detail?: string;
+}
+
+const { level, summary, detail } = Astro.props;
+const srLabel =
+  level === "full"
+    ? "Full support"
+    : level === "partial"
+      ? "Partial or optional support"
+      : "Not exposed";
+const tone = level === "full" ? "ok" : level === "partial" ? "warm" : "neutral";
+---
+
+<div title={detail ?? summary}>
+  <StatusPill tone={tone} glyph={level}>
+    <span class="sr-only">{srLabel}: </span>
+    <span>{summary}</span>
+  </StatusPill>
+  {detail && <span class="matrix-detail">{detail}</span>}
+</div>

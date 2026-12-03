@@ -1,0 +1,54 @@
+---
+import StatusPill from "./StatusPill.astro";
+import { SITE } from "../data/site";
+
+interface Props {
+  state?: "pending" | "active";
+  compact?: boolean;
+  showPolicyLink?: boolean;
+}
+
+const {
+  state = SITE.signingState,
+  compact = false,
+  showPolicyLink = true,
+} = Astro.props;
+
+const isActive = state === "active";
+---
+
+<div
+  class:list={[
+    "signing-status",
+    isActive && "signing-status--active",
+    compact && "signing-status--compact",
+  ]}
+  role="note"
+  aria-label="Code signing status"
+>
+  <StatusPill tone={isActive ? "ok" : "warm"}>
+    {isActive ? "Signed · SignPath" : "Unsigned · Pending"}
+  </StatusPill>
+  <div class="signing-status__body">
+    {isActive ? (
+      <>
+        <strong>Authenticode signed.</strong> Free code signing provided by{" "}
+        <a class="link-inline" href="https://signpath.io/" rel="noopener noreferrer">SignPath.io</a>,
+        certificate by{" "}
+        <a class="link-inline" href="https://signpath.org/" rel="noopener noreferrer">SignPath Foundation</a>.
+      </>
+    ) : (
+      <>
+        <strong>Current releases are unsigned.</strong> Thermion is preparing its application to the
+        SignPath Foundation free open-source code signing program. Until active, verify downloads against{" "}
+        <code class="mono">SHA256SUMS.txt</code>.
+        {showPolicyLink && (
+          <>
+            {" "}
+            <a class="link-inline" href="/code-signing">Read Code signing policy</a>
+          </>
+        )}
+      </>
+    )}
+  </div>
+</div>

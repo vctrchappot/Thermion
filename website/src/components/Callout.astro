@@ -1,0 +1,13 @@
+---
+interface Props {
+  title?: string;
+  accent?: boolean;
+}
+
+const { title, accent = false } = Astro.props;
+---
+
+<div class:list={["callout", accent && "callout--accent"]}>
+  {title && <div class="callout__title">{title}</div>}
+  <slot />
+</div>

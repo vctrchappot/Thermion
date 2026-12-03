@@ -1,0 +1,58 @@
+---
+interface Props {
+  size?: number;
+  monochrome?: boolean;
+  uid?: string;
+}
+
+const { size = 26, monochrome = false, uid = "nav" } = Astro.props;
+const gradId = `thermion-ramp-${uid}`;
+---
+
+<svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+  {!monochrome && (
+    <defs>
+      <linearGradient id={gradId} x1="5" y1="24" x2="27" y2="24" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#22d3ee" />
+        <stop offset="34%" stop-color="#3b82f6" />
+        <stop offset="70%" stop-color="#f59e0b" />
+        <stop offset="100%" stop-color="#f43f5e" />
+      </linearGradient>
+    </defs>
+  )}
+  <rect
+    x="0.75"
+    y="0.75"
+    width="30.5"
+    height="30.5"
+    rx="6.5"
+    fill={monochrome ? "none" : "#07080b"}
+    stroke={monochrome ? "currentColor" : "#282d3a"}
+    stroke-width="1.5"
+  />
+  <path
+    d="M8.58 23.42A10.5 10.5 0 1 1 23.42 23.42"
+    stroke={monochrome ? "currentColor" : `url(#${gradId})`}
+    stroke-width="2.7"
+    stroke-linecap="round"
+  />
+  <line
+    x1="16"
+    y1="16"
+    x2="21.6"
+    y2="10.4"
+    stroke={monochrome ? "currentColor" : "#f5f7fa"}
+    stroke-width="2.1"
+    stroke-linecap="round"
+  />
+  <circle cx="16" cy="16" r="2.2" fill={monochrome ? "currentColor" : "#f5f7fa"} />
+  <line
+    x1="16"
+    y1="25.2"
+    x2="16"
+    y2="27.2"
+    stroke={monochrome ? "currentColor" : "#9ba4b5"}
+    stroke-width="1.6"
+    stroke-linecap="round"
+  />
+</svg>

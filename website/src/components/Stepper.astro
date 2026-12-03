@@ -1,0 +1,24 @@
+---
+export interface StepItem {
+  title: string;
+  body: string;
+}
+
+interface Props {
+  steps: readonly StepItem[];
+}
+
+const { steps } = Astro.props;
+---
+
+<ol class="stepper">
+  {steps.map((step, i) => (
+    <li class="stepper__item">
+      <span class="stepper__num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+      <div>
+        <h3 class="stepper__title">{step.title}</h3>
+        <p class="stepper__body" set:html={step.body} />
+      </div>
+    </li>
+  ))}
+</ol>

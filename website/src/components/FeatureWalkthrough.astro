@@ -1,0 +1,554 @@
+---
+import StatusPill from "./StatusPill.astro";
+import LogoMark from "./LogoMark.astro";
+import { WALKTHROUGH_STEPS } from "../data/site";
+---
+
+<div class="walkthrough-intro" data-reveal>
+  <h2 class="section-title">Built as an instrument,<br />not a control center.</h2>
+  <p class="section-lead">
+    Every tool serves live diagnostics and bounded memory. Unavailable sensors are explicitly
+    tagged <code class="mono">SIM</code> and excluded from alerts, history, and exports.
+  </p>
+</div>
+
+<div class="walkthrough-track" data-walkthrough-track>
+  <div class="walkthrough-pin" data-walkthrough>
+    <div class="walkthrough__steps">
+      {WALKTHROUGH_STEPS.map((step, i) => (
+        <article
+          class:list={["walk-step", i === 0 && "is-active"]}
+          data-walk-step={step.id}
+        >
+          <button
+            type="button"
+            class="walk-step__trigger"
+            data-walk-trigger={step.id}
+            aria-expanded={i === 0 ? "true" : "false"}
+          >
+            <span class="walk-step__idx">{step.index}</span>
+            <span class="walk-step__title">{step.title}</span>
+          </button>
+
+          <div class="walk-step__collapse">
+            <div class="walk-step__collapse-inner">
+              <p class="walk-step__sentence">{step.sentence}</p>
+              <div class="walk-step__meta-row">
+                <span class="walk-step__meta-chip">{step.meta[0]}</span>
+                <span class="walk-step__meta-chip">{step.meta[1]}</span>
+              </div>
+
+              {/* Mobile static stage frame (shown <= 960px, one per step) */}
+              <div class="walk-step__mobile-stage" data-preview-theme="matte">
+                {step.id === "dashboard" && (
+                  <>
+                    <div class="t-sublabel"><span>CPU INSPECTOR · 1 H SESSION</span><span>SIM</span></div>
+                    <div class="stage-kv">
+                      <span class="stage-kv__k">Package temp</span>
+                      <span class="stage-kv__v">41 °C / 53 °C / 72 °C</span>
+                    </div>
+                    <div class="stage-kv">
+                      <span class="stage-kv__k">Top process</span>
+                      <span class="stage-kv__v">rustc.exe · 18.4% · 1.24 GB</span>
+                    </div>
+                  </>
+                )}
+                {step.id === "alerts" && (
+                  <>
+                    <div class="stage-toast">
+                      <div class="stage-toast__top">
+                        <strong>GPU temperature high</strong>
+                        <StatusPill tone="hot" dot={false}>87 °C</StatusPill>
+                      </div>
+                      <div class="stage-toast__sub">Sustained above 85 °C for 10 s</div>
+                    </div>
+                    <div class="stage-kv">
+                      <span class="stage-kv__k">Thermal throttle watch</span>
+                      <StatusPill tone="ok">Armed · 2 s</StatusPill>
+                    </div>
+                  </>
+                )}
+                {step.id === "logging" && (
+                  <>
+                    <div class="stage-kv">
+                      <StatusPill tone="hot">REC · 00:04:18</StatusPill>
+                      <span class="stage-kv__v">18.4 KB / 200 MB</span>
+                    </div>
+                    <div class="stage-kv">
+                      <span class="stage-kv__k">Process names &amp; IPs</span>
+                      <StatusPill tone="ok" dot={false}>Excluded</StatusPill>
+                    </div>
+                  </>
+                )}
+                {step.id === "cooling" && (
+                  <>
+                    <div class="t-sublabel"><span>FAN CURVE · BALANCED</span><span>READ-ONLY</span></div>
+                    <div class="stage-kv">
+                      <span class="stage-kv__k">69 °C live marker</span>
+                      <span class="stage-kv__v">58% · 1680 RPM</span>
+                    </div>
+                    <div class="stage-kv">
+                      <span class="stage-kv__k">Safety floor</span>
+                      <span class="stage-kv__v">100% at &ge; 90 °C</span>
+                    </div>
+                  </>
+                )}
+                {step.id === "palette" && (
+                  <>
+                    <div class="stage-kv">
+                      <span class="stage-kv__k">Ctrl+K &rarr; Switch to glance bar</span>
+                      <span class="stage-kv__v">Glance</span>
+                    </div>
+                    <div class="stage-kv">
+                      <span class="stage-kv__k">Themes</span>
+                      <span class="stage-kv__v">Matte · OLED · Glass · Light</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+
+    <div class="walkthrough__stage" aria-live="polite">
+      <div class="stage-panel" data-preview-theme="matte">
+        <div class="stage-panel__head">
+          <span class="stage-panel__title">
+            <LogoMark size={22} uid="walkthrough" />
+            <span>Thermion</span>
+          </span>
+          <div class="stage-panel__head-right">
+            <span class="stage-panel__counter" data-walk-counter>01 / 05</span>
+            <span class="sim-tag">SIM</span>
+          </div>
+        </div>
+
+        <div class="stage-views">
+          <!-- 01: Authentic CPU Detail Drawer + On-Demand Processes -->
+          <div class="stage-view is-active" data-walk-view="dashboard">
+            <div class="stage-shell">
+              <div class="stage-bar">
+                <div>
+                  <div class="stage-bar__title">CPU Inspector</div>
+                  <div class="stage-bar__sub">AMD Ryzen 7 7800X3D · 1 h session ring</div>
+                </div>
+                <div class="stage-segmented" aria-hidden="true">
+                  <span class="stage-segmented__item is-on">Overview</span>
+                  <span class="stage-segmented__item">Cores</span>
+                  <span class="stage-segmented__item">History</span>
+                  <span class="stage-segmented__item">Processes</span>
+                </div>
+              </div>
+              <div class="stage-well">
+                <table class="stage-table">
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th>Now</th>
+                      <th>Min</th>
+                      <th>Avg</th>
+                      <th>Max</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="is-label">Package temp</td>
+                      <td class="is-cold">52 °C</td>
+                      <td>41 °C</td>
+                      <td>53 °C</td>
+                      <td class="is-warm">72 °C</td>
+                    </tr>
+                    <tr>
+                      <td class="is-label">CPU load</td>
+                      <td>24%</td>
+                      <td>4%</td>
+                      <td>29%</td>
+                      <td>86%</td>
+                    </tr>
+                    <tr>
+                      <td class="is-label">Peak clock</td>
+                      <td>4.65 GHz</td>
+                      <td>3.20 GHz</td>
+                      <td>4.58 GHz</td>
+                      <td>5.05 GHz</td>
+                    </tr>
+                    <tr>
+                      <td class="is-label">Package power</td>
+                      <td>51 W</td>
+                      <td>24 W</td>
+                      <td>56 W</td>
+                      <td>88 W</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="stage-shell">
+              <div class="stage-bar">
+                <span class="stage-bar__title">Top processes</span>
+                <span class="stage-bar__sub">On-demand only · discarded on close</span>
+              </div>
+              <div class="stage-well">
+                <div class="stage-proc">
+                  <span class="stage-proc__name">rustc.exe</span>
+                  <div class="stage-proc__track"><div class="stage-proc__fill stage-proc__fill--hi"></div></div>
+                  <span class="stage-proc__nums">18.4% · 1.24 GB</span>
+                </div>
+                <div class="stage-proc">
+                  <span class="stage-proc__name">Code.exe</span>
+                  <div class="stage-proc__track"><div class="stage-proc__fill stage-proc__fill--mid"></div></div>
+                  <span class="stage-proc__nums">4.1% · 892 MB</span>
+                </div>
+                <div class="stage-proc">
+                  <span class="stage-proc__name">msedgewebview2.exe</span>
+                  <div class="stage-proc__track"><div class="stage-proc__fill stage-proc__fill--lo"></div></div>
+                  <span class="stage-proc__nums">0.7% · 98 MB</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 02: Authentic Alert Toast + Full-Width Calibrated Threshold Chart + Rule Matrix -->
+          <div class="stage-view" data-walk-view="alerts">
+            <div class="stage-toast">
+              <div class="stage-toast__top">
+                <div>
+                  <strong>GPU temperature high</strong>
+                  <div class="stage-toast__sub">Exceeded 85 °C limit · native Windows notification</div>
+                </div>
+                <StatusPill tone="hot" dot={false}>87 °C</StatusPill>
+              </div>
+              <div class="stage-sustain">
+                <span>Sustain window</span>
+                <div class="stage-sustain__bar"><div class="stage-sustain__fill"></div></div>
+                <span>10 s / 10 s</span>
+              </div>
+            </div>
+
+            <div class="stage-shell">
+              <div class="stage-bar">
+                <span class="stage-bar__title">Threshold monitor</span>
+                <span class="stage-bar__sub">GPU Core · 60 s window · Limit 85 °C</span>
+              </div>
+              <div class="stage-well">
+                <svg class="stage-chart" viewBox="0 0 600 165" aria-label="Calibrated GPU temperature chart crossing 85 degrees Celsius alert threshold">
+                  <defs>
+                    <linearGradient id="alert-area" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.28" />
+                      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.16" />
+                      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.02" />
+                    </linearGradient>
+                  </defs>
+                  <!-- Breach band above 85 C -->
+                  <rect x="44" y="12" width="544" height="36" fill="rgba(244, 63, 94, 0.08)" />
+                  <!-- Horizontal calibrated grid -->
+                  <line x1="44" y1="12" x2="588" y2="12" stroke="var(--p-line)" stroke-dasharray="2 4" />
+                  <line x1="44" y1="48" x2="588" y2="48" stroke="var(--t-hot)" stroke-dasharray="5 4" stroke-width="1.3" />
+                  <line x1="44" y1="92" x2="588" y2="92" stroke="var(--p-line)" stroke-dasharray="2 4" />
+                  <line x1="44" y1="136" x2="588" y2="136" stroke="var(--p-line)" stroke-dasharray="2 4" />
+                  <!-- Y-axis labels -->
+                  <text x="38" y="16" text-anchor="end">100°</text>
+                  <text x="38" y="52" text-anchor="end" class="is-limit">85°</text>
+                  <text x="38" y="96" text-anchor="end">60°</text>
+                  <text x="38" y="140" text-anchor="end">40°</text>
+                  <!-- Sustain window highlight -->
+                  <rect x="432" y="12" width="118" height="124" fill="rgba(244, 63, 94, 0.07)" />
+                  <line x1="432" y1="12" x2="432" y2="136" stroke="var(--t-hot)" stroke-opacity="0.45" stroke-dasharray="3 3" />
+                  <!-- Temperature curve -->
+                  <path d="M44 114 L98 110 L152 104 L206 96 L260 85 L314 72 L368 58 L422 49 L456 42 L496 36 L544 38 L588 41 L588 136 L44 136 Z" fill="url(#alert-area)" />
+                  <path d="M44 114 L98 110 L152 104 L206 96 L260 85 L314 72 L368 58 L422 49 L456 42 L496 36 L544 38 L588 41" fill="none" stroke="var(--t-warm)" stroke-width="2.2" stroke-linejoin="round" />
+                  <path d="M422 49 L456 42 L496 36 L544 38 L588 41" fill="none" stroke="var(--t-hot)" stroke-width="2.4" stroke-linejoin="round" />
+                  <circle cx="496" cy="36" r="4.5" fill="var(--t-hot)" />
+                  <text x="496" y="26" text-anchor="middle" class="is-limit">87 °C · 10 s</text>
+                  <!-- X-axis labels -->
+                  <text x="44" y="156" text-anchor="start">-60 s</text>
+                  <text x="180" y="156" text-anchor="middle">-45 s</text>
+                  <text x="316" y="156" text-anchor="middle">-30 s</text>
+                  <text x="452" y="156" text-anchor="middle">-15 s</text>
+                  <text x="588" y="156" text-anchor="end">now</text>
+                </svg>
+              </div>
+            </div>
+
+            <div class="stage-shell">
+              <div class="stage-well">
+                <div class="stage-kv">
+                  <span class="stage-kv__k">CPU Package &ge; 85 °C (10 s)</span>
+                  <StatusPill tone="ok">Normal · 52 °C</StatusPill>
+                </div>
+                <div class="stage-kv">
+                  <span class="stage-kv__k">CPU &amp; GPU thermal throttle flag</span>
+                  <StatusPill tone="ok">Armed · 2 s sustain</StatusPill>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 03: Authentic Recording Transport + Live Tabular CSV Stream -->
+          <div class="stage-view" data-walk-view="logging">
+            <div class="stage-shell">
+              <div class="stage-bar">
+                <div class="stage-bar__title">
+                  <StatusPill tone="hot">REC · 00:04:18</StatusPill>
+                  <span class="stage-bar__sub">258 samples · 18.4 KB / 200 MB</span>
+                </div>
+                <div class="stage-segmented" aria-hidden="true">
+                  <span class="stage-segmented__item is-on">CSV</span>
+                  <span class="stage-segmented__item">JSON</span>
+                </div>
+              </div>
+              <div class="stage-well">
+                <div class="t-sublabel">
+                  <span>Documents/Thermion/thermion-session-2026-12-03.csv</span>
+                  <span>AUTO-STOP 200 MB</span>
+                </div>
+                <div class="stage-cap-bar"><div class="stage-cap-bar__fill"></div></div>
+              </div>
+            </div>
+
+            <div class="stage-shell">
+              <div class="stage-bar">
+                <span class="stage-bar__title">Live stream preview</span>
+                <span class="stage-bar__sub">UTC ISO 8601 + numeric sensors only</span>
+              </div>
+              <div class="stage-well">
+                <table class="stage-table">
+                  <thead>
+                    <tr>
+                      <th>UTC Time</th>
+                      <th>CPU °C</th>
+                      <th>Load</th>
+                      <th>GPU °C</th>
+                      <th>RAM</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>07:14:01.000Z</td>
+                      <td class="is-cold">52.1</td>
+                      <td>24.4%</td>
+                      <td class="is-warm">69.0</td>
+                      <td>46.2%</td>
+                    </tr>
+                    <tr>
+                      <td>07:14:02.000Z</td>
+                      <td class="is-cold">52.3</td>
+                      <td>25.1%</td>
+                      <td class="is-warm">69.4</td>
+                      <td>46.3%</td>
+                    </tr>
+                    <tr>
+                      <td>07:14:03.000Z</td>
+                      <td class="is-cold">51.9</td>
+                      <td>22.8%</td>
+                      <td class="is-warm">68.8</td>
+                      <td>46.2%</td>
+                    </tr>
+                    <tr class="is-new">
+                      <td>07:14:04.000Z</td>
+                      <td class="is-cold">52.0</td>
+                      <td>24.0%</td>
+                      <td class="is-warm">69.1</td>
+                      <td>46.3%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="stage-shell">
+              <div class="stage-well">
+                <div class="stage-kv">
+                  <span class="stage-kv__k">Process names, local IPs, hostnames, SIM tags</span>
+                  <StatusPill tone="ok" dot={false}>Excluded</StatusPill>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 04: Authentic Cooling.tsx Fan Curve Editor (Read-Only) -->
+          <div class="stage-view" data-walk-view="cooling">
+            <div class="stage-shell">
+              <div class="stage-bar">
+                <div class="stage-segmented" aria-hidden="true">
+                  <span class="stage-segmented__item">Silent</span>
+                  <span class="stage-segmented__item is-on">Balanced</span>
+                  <span class="stage-segmented__item">Performance</span>
+                  <span class="stage-segmented__item">Custom</span>
+                </div>
+                <StatusPill tone="neutral" dot={false}>Read-only · No writes</StatusPill>
+              </div>
+              <div class="stage-well">
+                <svg class="stage-chart" viewBox="0 0 600 190" aria-label="Calibrated read-only fan curve from 20 to 100 degrees Celsius">
+                  <defs>
+                    <linearGradient id="curve-thermal" x1="44" y1="0" x2="584" y2="0" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stop-color="#22d3ee" />
+                      <stop offset="40%" stop-color="#3b82f6" />
+                      <stop offset="72%" stop-color="#f59e0b" />
+                      <stop offset="100%" stop-color="#f43f5e" />
+                    </linearGradient>
+                  </defs>
+                  <!-- Y-axis grid & labels -->
+                  <line x1="44" y1="16" x2="584" y2="16" stroke="var(--p-line)" stroke-dasharray="2 4" />
+                  <line x1="44" y1="53" x2="584" y2="53" stroke="var(--p-line)" stroke-dasharray="2 4" />
+                  <line x1="44" y1="90" x2="584" y2="90" stroke="var(--p-line)" stroke-dasharray="2 4" />
+                  <line x1="44" y1="127" x2="584" y2="127" stroke="var(--p-line)" stroke-dasharray="2 4" />
+                  <line x1="44" y1="164" x2="584" y2="164" stroke="var(--p-line)" stroke-dasharray="2 4" />
+                  <text x="38" y="20" text-anchor="end">100%</text>
+                  <text x="38" y="57" text-anchor="end">75%</text>
+                  <text x="38" y="94" text-anchor="end">50%</text>
+                  <text x="38" y="131" text-anchor="end">25%</text>
+                  <text x="38" y="168" text-anchor="end">0%</text>
+                  <!-- 90 C safety floor line -->
+                  <line x1="516" y1="16" x2="516" y2="164" stroke="var(--t-hot)" stroke-opacity="0.55" stroke-dasharray="4 4" />
+                  <text x="512" y="156" text-anchor="end" class="is-limit">90 °C floor</text>
+                  <!-- 69 C live temp vertical marker -->
+                  <line x1="375" y1="16" x2="375" y2="164" stroke="var(--p-ink-3)" stroke-opacity="0.7" />
+                  <!-- Curve path -->
+                  <path d="M44 127 L146 127 L246 112 L348 86 L432 50 L516 16 L584 16" fill="none" stroke="url(#curve-thermal)" stroke-width="2.4" stroke-linejoin="round" />
+                  <!-- Live marker intersection -->
+                  <circle cx="375" cy="75" r="4.5" fill="var(--t-warm)" />
+                  <text x="365" y="64" text-anchor="end" class="is-live">69 °C &rarr; 58%</text>
+                  <!-- Curve control nodes -->
+                  <circle cx="146" cy="127" r="4.5" fill="var(--p-well)" stroke="var(--t-cold)" stroke-width="2" />
+                  <circle cx="246" cy="112" r="4.5" fill="var(--p-well)" stroke="var(--t-cool)" stroke-width="2" />
+                  <circle cx="348" cy="86" r="4.5" fill="var(--p-well)" stroke="var(--t-cool)" stroke-width="2" />
+                  <circle cx="432" cy="50" r="4.5" fill="var(--p-well)" stroke="var(--t-warm)" stroke-width="2" />
+                  <circle cx="516" cy="16" r="4.5" fill="var(--t-hot)" />
+                  <!-- X-axis labels -->
+                  <text x="44" y="183" text-anchor="start">20 °C</text>
+                  <text x="179" y="183" text-anchor="middle">40 °C</text>
+                  <text x="314" y="183" text-anchor="middle">60 °C</text>
+                  <text x="449" y="183" text-anchor="middle">80 °C</text>
+                  <text x="584" y="183" text-anchor="end">100 °C</text>
+                </svg>
+              </div>
+            </div>
+
+            <div class="stage-metrics-3">
+              <div class="stage-metric-tile">
+                <div class="stage-metric-tile__k">GPU FAN (ADL)</div>
+                <div class="stage-metric-tile__v">1680 RPM</div>
+                <div class="stage-metric-tile__sub">58% duty · live</div>
+              </div>
+              <div class="stage-metric-tile">
+                <div class="stage-metric-tile__k">CHASSIS (LHM)</div>
+                <div class="stage-metric-tile__v">920 RPM</div>
+                <div class="stage-metric-tile__sub">36% duty · opt.</div>
+              </div>
+              <div class="stage-metric-tile">
+                <div class="stage-metric-tile__k">SAFETY FLOOR</div>
+                <div class="stage-metric-tile__v">100%</div>
+                <div class="stage-metric-tile__sub">locked &ge; 90 °C</div>
+              </div>
+            </div>
+
+            <div class="stage-shell">
+              <div class="stage-well">
+                <div class="stage-kv">
+                  <span class="stage-kv__k">Hardware writes</span>
+                  <StatusPill tone="ok" dot={false}>Disabled (no ring-0)</StatusPill>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 05: Authentic CommandPalette.tsx + Four-Theme Swatches -->
+          <div class="stage-view" data-walk-view="palette">
+            <div class="stage-palette-box">
+              <div class="stage-palette-input">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8" />
+                  <path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+                <span class="stage-palette-input__query">Type a command…</span>
+                <span class="stage-kbd">Ctrl K</span>
+                <span class="stage-kbd">Esc</span>
+              </div>
+
+              <div class="stage-palette-list">
+                <div class="stage-cmd is-selected">
+                  <span class="stage-cmd__icon" aria-hidden="true">&#9672;</span>
+                  <span class="stage-cmd__label">Switch to glance bar</span>
+                  <span class="stage-cmd__hint">Top center</span>
+                  <span class="stage-cmd__group">Glance</span>
+                </div>
+                <div class="stage-cmd">
+                  <span class="stage-cmd__icon" aria-hidden="true">&#9679;</span>
+                  <span class="stage-cmd__label">Record session as CSV</span>
+                  <span class="stage-cmd__hint">200 MB cap</span>
+                  <span class="stage-cmd__group">Session</span>
+                </div>
+                <div class="stage-cmd">
+                  <span class="stage-cmd__icon" aria-hidden="true">&#8681;</span>
+                  <span class="stage-cmd__label">Export last hour as JSON</span>
+                  <span class="stage-cmd__hint">3600 pts</span>
+                  <span class="stage-cmd__group">Session</span>
+                </div>
+                <div class="stage-cmd">
+                  <span class="stage-cmd__icon" aria-hidden="true">&#9201;</span>
+                  <span class="stage-cmd__label">Polling interval</span>
+                  <span class="stage-cmd__hint">250 ms – 2 s</span>
+                  <span class="stage-cmd__group">Sensor</span>
+                </div>
+                <div class="stage-cmd">
+                  <span class="stage-cmd__icon" aria-hidden="true">&#176;</span>
+                  <span class="stage-cmd__label">Temperature unit</span>
+                  <span class="stage-cmd__hint">°C / °F</span>
+                  <span class="stage-cmd__group">Display</span>
+                </div>
+                <div class="stage-cmd">
+                  <span class="stage-cmd__icon" aria-hidden="true">&#8984;</span>
+                  <span class="stage-cmd__label">Inspect CPU detail drawer</span>
+                  <span class="stage-cmd__hint">Overview</span>
+                  <span class="stage-cmd__group">Inspect</span>
+                </div>
+                <div class="stage-cmd">
+                  <span class="stage-cmd__icon" aria-hidden="true">&#9881;</span>
+                  <span class="stage-cmd__label">Open cooling &amp; fan curves</span>
+                  <span class="stage-cmd__hint">Read-only</span>
+                  <span class="stage-cmd__group">Cooling</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="stage-shell">
+              <div class="stage-bar">
+                <span class="stage-bar__title">Built-in themes</span>
+                <span class="stage-bar__sub">Instant switch · zero external CSS</span>
+              </div>
+              <div class="stage-well">
+                <div class="stage-themes" aria-label="Four built-in application themes">
+                  <div class="stage-theme-card is-on">
+                    <span class="stage-theme-dot stage-theme-dot--matte" aria-hidden="true"></span>
+                    <span>Matte</span>
+                  </div>
+                  <div class="stage-theme-card">
+                    <span class="stage-theme-dot stage-theme-dot--oled" aria-hidden="true"></span>
+                    <span>OLED</span>
+                  </div>
+                  <div class="stage-theme-card">
+                    <span class="stage-theme-dot stage-theme-dot--glass" aria-hidden="true"></span>
+                    <span>Glass</span>
+                  </div>
+                  <div class="stage-theme-card">
+                    <span class="stage-theme-dot stage-theme-dot--light" aria-hidden="true"></span>
+                    <span>Light</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-panel__foot">
+          <span>Scroll or click any capability · 100% local user-mode UI</span>
+          <span>Zero kernel drivers</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

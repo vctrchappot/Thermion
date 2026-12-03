@@ -1,0 +1,22 @@
+---
+interface Row {
+  key: string;
+  value: string;
+}
+
+interface Props {
+  rows: readonly Row[];
+}
+
+const { rows } = Astro.props;
+---
+
+<ul class="spec-table">
+  {rows.map((row) => (
+    <li class="spec-table__row">
+      <span class="spec-table__key">{row.key}</span>
+      <span class="spec-table__leader" aria-hidden="true"></span>
+      <span class="spec-table__val">{row.value}</span>
+    </li>
+  ))}
+</ul>

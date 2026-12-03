@@ -1,0 +1,236 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SigningStatus from "../components/SigningStatus.astro";
+import StatusPill from "../components/StatusPill.astro";
+import CopyField from "../components/CopyField.astro";
+import CodeBlock from "../components/CodeBlock.astro";
+import Stepper from "../components/Stepper.astro";
+import { ARTIFACTS, SITE } from "../data/site";
+
+const installSteps = [
+  {
+    title: "Download & verify checksum",
+    body: `Download <code>Thermion-Setup.exe</code> (or <code>Thermion-Portable.exe</code>) and compare its SHA-256 hash against the values above or <code>SHA256SUMS.txt</code>.`,
+  },
+  {
+    title: "Run the installer",
+    body: "Launch <code>Thermion-Setup.exe</code>. No administrator rights are required. The installer registers a Start Menu shortcut and installs Microsoft Edge WebView2 Runtime if absent.",
+  },
+  {
+    title: "Use & quit cleanly",
+    body: "Closing the main window destroys the WebView and keeps Thermion running quietly in the system tray (~11 MB). Right-click the tray icon and choose <strong>Quit</strong> to exit completely.",
+  },
+];
+
+const psHashCmd = `Get-FileHash .\\Thermion-Setup.exe -Algorithm SHA256
+Get-FileHash .\\Thermion-Portable.exe -Algorithm SHA256`;
+
+const psCompareCmd = `(Get-FileHash .\\Thermion-Setup.exe -Algorithm SHA256).Hash -ieq "${ARTIFACTS[0].sha256}"`;
+
+const buildWindows = `git clone https://github.com/vctrchappot/Thermion.git
+cd Thermion
+npm ci
+npm run dist:windows`;
+
+const buildLinux = `# Requires Node.js 22+, Rust stable, and Tauri v2 Linux system libraries
+git clone https://github.com/vctrchappot/Thermion.git
+cd Thermion
+npm ci
+npm run tauri build`;
+
+const buildMacos = `# Requires Node.js 22+, Rust stable, and Xcode Command Line Tools
+git clone https://github.com/vctrchappot/Thermion.git
+cd Thermion
+npm ci
+npm run tauri build`;
+---
+
+<BaseLayout
+  title="Download — Thermion"
+  description="Download official Windows installer and portable builds of Thermion, copy SHA-256 checksums, and follow installation, verification, and build-from-source instructions."
+  currentPath="/download"
+  alwaysShowNavCta={true}
+>
+  <section class="page-header">
+    <div class="container">
+      <p class="eyebrow">
+        <span class="eyebrow__dot" aria-hidden="true"></span>
+        Official releases · Windows x64
+      </p>
+      <h1 class="page-header__title">Download Thermion</h1>
+      <p class="page-header__lead">
+        All official binaries are hosted on GitHub Releases alongside SHA-256 checksums.
+        Choose the per-user installer or the standalone portable binary.
+      </p>
+      <div class="page-header__meta">
+        <span>Version: <strong data-release-version>{SITE.release.version}</strong></span>
+        <span>Published: <strong data-release-date>{SITE.release.date}</strong></span>
+        <span>Tested on: <strong>Windows 11 (64-bit)</strong></span>
+        <span>License: <strong>MIT</strong></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="band--64">
+    <div class="container">
+      <p class="os-banner" data-os-banner></p>
+
+      <div class="choice-grid">
+        {ARTIFACTS.map((item) => (
+          <article class:list={["choice-card", item.recommended && "choice-card--recommended"]}>
+            <div class="choice-card__top">
+              <h2 class="choice-card__title">{item.title}</h2>
+              <StatusPill tone={item.recommended ? "cold" : "neutral"} dot={false}>{item.badge}</StatusPill>
+            </div>
+            <p class="choice-card__desc">{item.summary}</p>
+            <ul class="choice-card__list">
+              {item.bullets.map((b) => (
+                <li>{b}</li>
+              ))}
+            </ul>
+            <div class="actions">
+              <a
+                class:list={["btn", item.recommended ? "btn--primary" : "btn--secondary"]}
+                href={item.url}
+              >
+                <span>Download {item.filename}</span>
+                <span class="btn__meta" data-setup-size={item.id === "setup" ? "" : undefined} data-portable-size={item.id === "portable" ? "" : undefined}>
+                  {item.size}
+                </span>
+              </a>
+            </div>
+            <div class="choice-card__specs">
+              <span>{item.format}</span>
+              <span>{item.arch}</span>
+              <span data-release-version>{SITE.release.version}</span>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <SigningStatus />
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <!-- SHA-256 Checksums & 3-Step Verification -->
+  <section class="band--96" id="checksums">
+    <div class="container">
+      <div class="prose">
+        <h2>Verify SHA-256 checksums</h2>
+        <p>
+          Every GitHub Release publishes <a class="link-inline" href={SITE.release.checksumsUrl} rel="noopener noreferrer"><code>SHA256SUMS.txt</code></a>.
+          Published hashes for <strong data-release-version>{SITE.release.version}</strong>:
+        </p>
+
+        <div class="code-frame">
+          <div class="code-frame__head">
+            <span class="code-frame__label">SHA256SUMS.txt · {SITE.release.version}</span>
+            <a class="link-inline mono" href={SITE.releasesUrl} rel="noopener noreferrer">All releases</a>
+          </div>
+          <div>
+            {ARTIFACTS.map((item) => (
+              <CopyField filename={item.filename} hash={item.sha256} />
+            ))}
+          </div>
+        </div>
+
+        <h3>3-step PowerShell check</h3>
+        <ol>
+          <li>Download <code>Thermion-Setup.exe</code> or <code>Thermion-Portable.exe</code> and open PowerShell in your Downloads folder.</li>
+          <li>Compute the local SHA-256 digest:</li>
+        </ol>
+        <CodeBlock code={psHashCmd} label="PowerShell · Step 2" />
+        <ol start="3">
+          <li>Or verify equality directly (returns <code>True</code> on an exact match for <code>v0.2.0</code>):</li>
+        </ol>
+        <CodeBlock code={psCompareCmd} label="PowerShell · Step 3" />
+      </div>
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <!-- Installation Stepper & SmartScreen Disclosure -->
+  <section class="band--96" id="install">
+    <div class="container">
+      <div class="prose">
+        <h2>Installation &amp; uninstallation</h2>
+
+        <Stepper steps={installSteps} />
+
+        <details class="disclosure">
+          <summary class="disclosure__summary">
+            <span>Why does Windows SmartScreen warn me?</span>
+            <svg class="disclosure__chev" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </summary>
+          <div class="disclosure__body">
+            <p>
+              Thermion binaries are currently distributed <strong>unsigned</strong> while the project prepares its
+              application to the SignPath Foundation free open-source code signing program. Because Windows
+              SmartScreen flags unfamiliar unsigned executables, it may display <em>"Windows protected your PC"</em>.
+            </p>
+            <p>
+              Verify the download URL is <code>github.com/vctrchappot/Thermion</code> and confirm the SHA-256 hash
+              above before choosing <strong>More info &rarr; Run anyway</strong>. Full signing details are published
+              in the <a class="link-inline" href="/code-signing">Code signing policy</a>.
+            </p>
+          </div>
+        </details>
+
+        <h3>Optional CPU temperature on Windows</h3>
+        <p>
+          Many laptops publish a firmware CPU thermal zone, which Thermion reads without extra software. The CPU
+          package sensor itself is only reachable through a ring-0 kernel driver, which Thermion intentionally
+          does not ship. Run{" "}
+          <a class="link-inline" href="https://github.com/LibreHardwareMonitor/LibreHardwareMonitor" rel="noopener noreferrer">LibreHardwareMonitor</a>{" "}
+          as administrator and enable <em>Options &rarr; Remote Web Server &rarr; Run</em>. Thermion reads{" "}
+          <code>http://127.0.0.1:8085/data.json</code> automatically over loopback.
+        </p>
+
+        <h3>Uninstalling</h3>
+        <ul>
+          <li><strong>Installed version:</strong> Open Windows <strong>Settings &rarr; Apps &rarr; Installed apps</strong>, select <strong>Thermion</strong>, and click <strong>Uninstall</strong>.</li>
+          <li><strong>Portable version:</strong> Quit Thermion from the tray and delete <code>Thermion-Portable.exe</code>.</li>
+          <li><strong>Optional user data cleanup:</strong> Delete <code>%APPDATA%\dev.thermion.monitor\</code> (settings), <code>%LOCALAPPDATA%\dev.thermion.monitor\</code> (WebView2 cache), and <code>Documents\Thermion\</code> (exports and recordings).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="rule" aria-hidden="true"></div>
+
+  <!-- Build from Source (Tabbed) -->
+  <section class="band--96" id="source">
+    <div class="container">
+      <div class="prose">
+        <h2>Build from source</h2>
+        <p>
+          Prebuilt binaries are provided for 64-bit Windows. You can compile Thermion from source on Windows,
+          Linux, or macOS with Node.js 22+, Rust stable, and the Tauri v2 platform prerequisites.
+        </p>
+
+        <div data-tabs>
+          <div class="tabs__list" role="tablist" aria-label="Build platform">
+            <button type="button" class="tabs__tab" role="tab" id="tab-win" aria-controls="panel-win" aria-selected="true" tabindex="0">Windows</button>
+            <button type="button" class="tabs__tab" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">Linux</button>
+            <button type="button" class="tabs__tab" role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="false" tabindex="-1">macOS</button>
+          </div>
+
+          <div class="tabs__panel" role="tabpanel" id="panel-win" aria-labelledby="tab-win">
+            <CodeBlock code={buildWindows} label="PowerShell · Windows" />
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" hidden>
+            <CodeBlock code={buildLinux} label="Bash · Linux" />
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="panel-macos" aria-labelledby="tab-macos" hidden>
+            <CodeBlock code={buildMacos} label="Zsh · macOS" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
